@@ -129,6 +129,37 @@
   animation: mic-pulse 1.2s ease-in-out infinite;
 }
 
+@keyframes rise-in {
+  0% { opacity: 0; transform: translateY(12px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-rise-in {
+  animation: rise-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shimmer-sweep {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--secondary) 25%,
+    var(--accent) 50%,
+    var(--secondary) 75%
+  );
+  background-size: 220% 100%;
+  animation: shimmer-sweep 1.5s ease-in-out infinite;
+}
+
+@keyframes gentle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.animate-float {
+  animation: gentle-float 3.2s ease-in-out infinite;
+}
+
 .soft-card {
   background: var(--card);
   border: 1px solid var(--border);

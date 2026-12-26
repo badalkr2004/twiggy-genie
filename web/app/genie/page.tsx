@@ -3,18 +3,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mic, Volume2, VolumeX } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Flame,
+  Mic,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CartPanel } from "@/components/cart-panel";
+import { RichText } from "@/components/rich-text";
+import { VegMark } from "@/components/veg-mark";
 import { useApp } from "@/components/app-provider";
 import {
   API_BASE,
   apiFetch,
   assetUrl,
+  formatAllergen,
   formatINR,
   type ChatMessage,
   type ConversationSummary,
   type Dish,
+  type OrderPreview,
+  type OrderRecord,
 } from "@/lib/api";
 
 interface GenieRestaurantCard {
@@ -29,10 +47,44 @@ interface PendingConfirm {
 }
 
 type FeedItem =
-  | { id: string; kind: "user" | "bot"; text: string }
-  | { id: string; kind: "restaurants"; restaurants: GenieRestaurantCard[] };
+  | { id: string; kind: "user"; text: string }
+  | { id: string; kind: "bot"; text: string }
+  | { id: string; kind: "restaurants"; restaurants: GenieRestaurantCard[] }
+  | { id: string; kind: "preview"; preview: OrderPreview }
+  | { id: string; kind: "order"; order: OrderRecord };
 
-const PROMPTS = [
+const CRAVING_CARDS = [
+  {
+    title: "Under ₹400",
+    sub: "Tasty & wallet-friendly",
+    prompt: "Suggest a tasty meal under ₹400",
+    img: "/images/north-indian.jpg",
+    bg: "pastel-peach",
+  },
+  {
+    title: "Quick & spicy",
+    sub: "Here in under 35 min",
+    prompt: "Something spicy delivered within 35 min",
+    img: "/images/chinese.jpg",
+    bg: "pastel-butter",
+  },
+  {
+    title: "Best biryani",
+    sub: "Top rated near you",
+    prompt: "Find the best rated biryani near me",
+    img: "/images/biryani.jpg",
+    bg: "pastel-sage",
+  },
+  {
+    title: "Light & fresh",
+    sub: "Healthy grain bowls",
+    prompt: "Show me a light healthy dinner",
+    img: "/images/healthy.jpg",
+    bg: "pastel-sky",
+  },
+];
+
+const QUICK_CHIPS = [
   "Dinner under ₹400",
   "Quick and spicy",
   "Best biryani near me",
@@ -41,10 +93,79 @@ const PROMPTS = [
 
 const PASTELS = ["pastel-sage", "pastel-butter", "pastel-peach", "pastel-sky"];
 
+function humanToolStatus(name?: string): string {
+  switch (name) {
+    case "search_restaurants":
+      return "Looking through kitchens open near you…";
+    case "get_menu":
+      return "Checking what's fresh on the menu…";
+    case "add_to_cart":
+      return "Adding that to your cart…";
+    case "view_cart":
+      return "Checking what's in your cart…";
+    case "preview_order":
+      return "Double-checking your bill & diet…";
+    case "list_orders":
+    case "track_order":
+      return "Checking your orders…";
+    case "explain_dish_safety":
+      return "Checking ingredients for your profile…";
+    default:
+      return "Finding the best picks for you…";
+  }
+}
+
+function SpicePips({ level }: { level: number }) {
+  const n = Math.max(1, Math.min(5, level || 1));
+  return (
+    <span className="inline-flex items-center gap-0.5" title={`Spice ${n}/5`}>
+      <Flame className="h-3 w-3 text-primary" />
+      <span className="text-[11px] font-semibold text-primary tabular-nums">
+        {n >= 4 ? "Spicy" : n >= 2 ? "Med" : "Mild"}
+      </span>
+    </span>
+  );
+}
+
+function ShimmerSkeletons({ status }: { status: string }) {
+  return (
+    <div className="space-y-3 animate-rise-in">
+      <div className="inline-flex items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-accent-foreground">
+        <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+        <span>{status}</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {[0, 1].map((i) => (
+          <div
+            key={i}
+            className="rounded-[20px] border border-border bg-card p-3 space-y-3"
+          >
+            <div className="h-28 rounded-[14px] shimmer" />
+            <div className="h-4 w-3/4 rounded-full shimmer" />
+            <div className="h-3 w-1/2 rounded-full shimmer" />
+            <div className="flex justify-between items-center pt-1">
+              <div className="h-4 w-14 rounded-full shimmer" />
+              <div className="h-7 w-16 rounded-full shimmer" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function GeniePage() {
   const router = useRouter();
-  const { token, profile, loading, applyCart, setCartQty, refreshCart, toast } =
-    useApp();
+  const {
+    token,
+    profile,
+    cart,
+    loading,
+    applyCart,
+    setCartQty,
+    refreshCart,
+    toast,
+  } = useApp();
 
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -53,6 +174,7 @@ export default function GeniePage() {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [statusText, setStatusText] = useState("Finding the best picks for you…");
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -84,7 +206,7 @@ export default function GeniePage() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [feed]);
+  }, [feed, sending]);
 
   const speak = useCallback(
     (text: string) => {
@@ -92,7 +214,7 @@ export default function GeniePage() {
         return;
       window.speechSynthesis.cancel();
       const clean = text
-        .replace(/[#*_`]/g, "")
+        .replace(/[#*_`•]/g, "")
         .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "")
         .trim();
       const utter = new SpeechSynthesisUtterance(clean);
@@ -113,6 +235,7 @@ export default function GeniePage() {
     if (!content || !token || sending) return;
     setInput("");
     setSending(true);
+    setStatusText("Finding the best picks for you…");
 
     const nextMessages: ChatMessage[] = [
       ...messages,
@@ -157,6 +280,8 @@ export default function GeniePage() {
           const ev = JSON.parse(line);
           if (ev.type === "conversation") {
             setConversationId(ev.id);
+          } else if (ev.type === "tool") {
+            setStatusText(humanToolStatus(ev.name));
           } else if (ev.type === "restaurants" && ev.restaurants?.length) {
             setFeed((prev) => [
               ...prev,
@@ -168,9 +293,26 @@ export default function GeniePage() {
             ]);
           } else if (ev.type === "cart" && ev.cart) {
             applyCart(ev.cart);
+          } else if (ev.type === "preview" && ev.preview) {
+            setFeed((prev) => [
+              ...prev,
+              {
+                id: `${Date.now()}-p-${Math.random()}`,
+                kind: "preview",
+                preview: ev.preview,
+              },
+            ]);
           } else if (ev.type === "pending") {
             setPending(ev.pending);
-          } else if (ev.type === "order") {
+          } else if (ev.type === "order" && ev.order) {
+            setFeed((prev) => [
+              ...prev,
+              {
+                id: `${Date.now()}-o-${Math.random()}`,
+                kind: "order",
+                order: ev.order,
+              },
+            ]);
             toast("Order placed!", "success");
             refreshCart();
           } else if (ev.type === "reply") {
@@ -293,6 +435,9 @@ export default function GeniePage() {
 
   if (loading || !profile) return null;
 
+  const qtyOf = (dishId: string) =>
+    cart.items.find((i) => i.dishId === dishId)?.qty ?? 0;
+
   const flatDishesFromCard = (rests: GenieRestaurantCard[]) =>
     rests.flatMap((r) =>
       (r.dishes || []).slice(0, 2).map((d) => ({ ...d, restaurantName: r.name })),
@@ -301,17 +446,31 @@ export default function GeniePage() {
   return (
     <AppShell>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(310px,0.8fr)] gap-5 items-start">
-        {/* Left: Chat card */}
-        <section className="soft-card p-5 sm:p-6 flex flex-col min-h-[600px] lg:h-[calc(100vh-180px)]">
-          <div className="mb-3">
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Hi, what sounds good tonight?
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Left: Experiential Ordering Concierge */}
+        <section className="soft-card p-5 sm:p-6 flex flex-col min-h-[620px] lg:h-[calc(100vh-176px)]">
+          {/* Header */}
+          <div className="pb-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                <span>Ask Genie</span>
+                <span className="inline-flex h-6 items-center rounded-full bg-accent px-2.5 text-[11px] font-bold text-accent-foreground">
+                  Your ordering buddy
+                </span>
+              </h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Filtered to {profile.diet}
+                {profile.allergens.length
+                  ? `, no ${profile.allergens.map(formatAllergen).join(", ")}`
+                  : ""}{" "}
+                in {profile.city}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={toggleVoiceReply}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   voiceOn
                     ? "border-primary bg-accent text-accent-foreground"
                     : "border-border bg-card hover:bg-secondary"
@@ -322,13 +481,13 @@ export default function GeniePage() {
                 ) : (
                   <VolumeX className="h-3.5 w-3.5" />
                 )}
-                Read replies aloud
+                Read aloud
               </button>
 
               <select
                 value={conversationId || ""}
                 onChange={(e) => selectPastChat(e.target.value)}
-                className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold outline-none focus:border-primary max-w-[180px]"
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold outline-none focus:border-primary max-w-[155px]"
               >
                 <option value="">Past chats</option>
                 {history.map((c) => (
@@ -341,114 +500,324 @@ export default function GeniePage() {
               <button
                 type="button"
                 onClick={newChat}
-                className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold hover:bg-secondary transition-colors"
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary transition-colors"
               >
-                New chat
+                New
               </button>
             </div>
           </div>
 
-          {/* Scrollable feed */}
-          <div className="flex-1 overflow-y-auto py-3 space-y-4 pr-1">
+          {/* Scrollable Experiential Feed */}
+          <div className="flex-1 overflow-y-auto py-4 space-y-5 pr-1">
             {feed.length === 0 && (
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-md pt-2">
-                Tell me what you&apos;re in the mood for, your budget, or how fast you want it. I&apos;ll only pick dishes that fit your{" "}
-                <strong className="text-foreground">{profile.diet}</strong>{" "}
-                profile in <strong className="text-foreground">{profile.city}</strong>.
-              </p>
+              <div className="animate-rise-in space-y-5 py-2">
+                <div className="rounded-[24px] bg-gradient-to-br from-accent/80 via-background to-[var(--pastel-butter)]/50 border border-border p-5 sm:p-6">
+                  <div className="flex items-start gap-4">
+                    <div className="h-12 w-12 shrink-0 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-md animate-float">
+                      <Sparkles className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-extrabold tracking-tight">
+                        What are you craving tonight?
+                      </h2>
+                      <p className="text-sm text-muted-foreground mt-1 max-w-md leading-relaxed">
+                        Tap a mood below, type what sounds good, or hit{" "}
+                        <strong className="text-foreground">Speak</strong>. I&apos;ll pick dishes that fit your rules and fill your cart.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Visual tappable craving cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {CRAVING_CARDS.map((c, idx) => (
+                    <button
+                      key={c.title}
+                      type="button"
+                      onClick={() => sendText(c.prompt)}
+                      style={{ animationDelay: `${idx * 60}ms` }}
+                      className="animate-rise-in group rounded-[20px] border border-border bg-card p-2.5 text-left transition-all hover:-translate-y-1 hover:border-primary/60 hover:shadow-md"
+                    >
+                      <div
+                        className={`${c.bg} rounded-[14px] p-3 flex items-center justify-center mb-2.5`}
+                      >
+                        <img
+                          src={assetUrl(c.img)}
+                          alt={c.title}
+                          className="h-16 w-16 rounded-full object-cover shadow-md ring-4 ring-white transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <p className="font-bold text-sm px-0.5">{c.title}</p>
+                      <p className="text-[11px] text-muted-foreground px-0.5">
+                        {c.sub}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {feed.map((item) => {
               if (item.kind === "user") {
                 return (
-                  <div key={item.id} className="flex justify-end">
-                    <div className="rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background max-w-[82%]">
+                  <div
+                    key={item.id}
+                    className="flex justify-end animate-rise-in"
+                  >
+                    <div className="rounded-2xl rounded-br-sm bg-foreground px-4 py-2.5 text-sm font-medium text-background max-w-[82%] shadow-sm">
                       {item.text}
                     </div>
                   </div>
                 );
               }
+
               if (item.kind === "bot") {
                 return (
-                  <div key={item.id} className="flex justify-start">
-                    <p className="text-sm leading-relaxed text-foreground/90 max-w-[88%] whitespace-pre-wrap">
-                      {item.text}
-                    </p>
+                  <div
+                    key={item.id}
+                    className="flex items-start gap-2.5 animate-rise-in"
+                  >
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="rounded-2xl rounded-tl-sm border border-border bg-background/70 px-4 py-3 max-w-[88%]">
+                      <RichText text={item.text} />
+                    </div>
                   </div>
                 );
               }
-              if (item.kind !== "restaurants") return null;
-              const cards = flatDishesFromCard(item.restaurants).slice(0, 4);
-              return (
-                <div
-                  key={item.id}
-                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-                >
-                  {cards.map((d, idx) => (
-                    <div
-                      key={d.id}
-                      className="rounded-[20px] border border-border bg-card p-3 flex flex-col"
-                    >
-                      <Link
-                        href={`/restaurants/${d.restaurantId}`}
-                        className={`${PASTELS[idx % PASTELS.length]} rounded-[14px] p-4 flex items-center justify-center mb-3`}
-                      >
-                        <img
-                          src={assetUrl(d.imageUrl)}
-                          alt={d.name}
-                          className="h-24 w-24 rounded-full object-cover shadow-md ring-4 ring-white"
-                        />
-                      </Link>
-                      <h3 className="font-bold text-sm">{d.name}</h3>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {d.restaurantName} &nbsp; {d.etaMinutes ?? 28} min
-                      </p>
-                      <div className="mt-3 flex items-center justify-between">
-                        <span className="font-bold tabular-nums">
-                          {formatINR(d.price)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (await setCartQty(d.id, 1)) {
-                              toast(`Added ${d.name}`, "success");
-                            }
-                          }}
-                          className="rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90 transition"
+
+              if (item.kind === "restaurants") {
+                const cards = flatDishesFromCard(item.restaurants).slice(0, 4);
+                return (
+                  <div
+                    key={item.id}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pl-0 sm:pl-9"
+                  >
+                    {cards.map((d, idx) => {
+                      const qty = qtyOf(d.id);
+                      return (
+                        <div
+                          key={d.id}
+                          style={{ animationDelay: `${idx * 70}ms` }}
+                          className="animate-rise-in group rounded-[22px] border border-border bg-card p-3 flex flex-col transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
                         >
-                          Add
-                        </button>
+                          <Link
+                            href={`/restaurants/${d.restaurantId}`}
+                            className={`relative ${PASTELS[idx % PASTELS.length]} rounded-[16px] p-4 flex items-center justify-center mb-3 overflow-hidden`}
+                          >
+                            <img
+                              src={assetUrl(d.imageUrl)}
+                              alt={d.name}
+                              className="h-24 w-24 rounded-full object-cover shadow-lg ring-4 ring-white transition-transform duration-300 group-hover:scale-105"
+                            />
+                            {d.jainFriendly && (
+                              <span className="absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shadow-sm">
+                                Jain ✓
+                              </span>
+                            )}
+                            <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-[#1b120b]/80 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                              {d.rating}
+                            </span>
+                          </Link>
+
+                          <div className="px-1 flex-1 flex flex-col">
+                            <div className="flex items-center gap-1.5">
+                              <VegMark type={d.vegType} />
+                              <h3 className="font-bold text-sm truncate">
+                                {d.name}
+                              </h3>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                              {d.restaurantName}
+                            </p>
+                            <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                              <SpicePips level={d.spiceLevel} />
+                              <span className="inline-flex items-center gap-1 tabular-nums">
+                                <Clock className="h-3 w-3" />
+                                {d.etaMinutes ?? 28} min
+                              </span>
+                            </div>
+
+                            <div className="mt-auto pt-3 flex items-center justify-between">
+                              <span className="text-base font-extrabold tabular-nums">
+                                {formatINR(d.price)}
+                              </span>
+                              {qty > 0 ? (
+                                <div className="inline-flex items-center gap-2 rounded-full bg-primary px-2 py-1 text-primary-foreground shadow-sm">
+                                  <button
+                                    type="button"
+                                    onClick={() => setCartQty(d.id, qty - 1)}
+                                    className="p-0.5 hover:opacity-80"
+                                    aria-label="Decrease quantity"
+                                  >
+                                    <Minus className="h-3.5 w-3.5" />
+                                  </button>
+                                  <span className="text-xs font-bold tabular-nums w-4 text-center">
+                                    {qty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCartQty(d.id, qty + 1)}
+                                    className="p-0.5 hover:opacity-80"
+                                    aria-label="Increase quantity"
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (await setCartQty(d.id, 1)) {
+                                      toast(`Added ${d.name}`, "success");
+                                    }
+                                  }}
+                                  className="rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition shadow-sm"
+                                >
+                                  Add
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              }
+
+              if (item.kind === "preview") {
+                const p = item.preview;
+                const b = p.bill;
+                return (
+                  <div
+                    key={item.id}
+                    className="animate-rise-in sm:ml-9 rounded-[22px] border border-primary/35 bg-card p-5 shadow-md space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-primary uppercase tracking-wide">
+                          Ready to order
+                        </p>
+                        <h3 className="text-base font-extrabold">
+                          {p.restaurantName || "Your order"}
+                        </h3>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--safe-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--safe)]">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        Checked
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-border/70 text-sm">
+                      {p.items.map((i) => (
+                        <div
+                          key={i.dishId}
+                          className="py-1.5 flex justify-between"
+                        >
+                          <span>
+                            <strong>{i.qty}×</strong> {i.name}
+                          </span>
+                          <span className="font-semibold tabular-nums">
+                            {formatINR(i.price * i.qty)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {b && (
+                      <div className="rounded-xl bg-background/80 p-3 text-xs space-y-1">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Items + delivery + fee + GST</span>
+                          <span className="tabular-nums font-medium text-foreground">
+                            {formatINR(b.grandTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {p.needsExtraConfirmation && (
+                      <p className="rounded-xl bg-[var(--pastel-butter)] px-3 py-2 text-xs font-semibold text-[#5c3d00] dark:text-amber-200">
+                        This is a big order (above ₹2,000), so we&apos;ll ask you to confirm one more time.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => sendText("yes")}
+                        className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition disabled:opacity-50"
+                      >
+                        Yes, place order
+                      </button>
+                      <Link
+                        href="/checkout"
+                        className="rounded-full border border-border bg-card py-2.5 px-4 text-sm font-semibold hover:bg-secondary transition"
+                      >
+                        Open checkout
+                      </Link>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.kind === "order") {
+                const o = item.order;
+                return (
+                  <div
+                    key={item.id}
+                    className="animate-rise-in sm:ml-9 rounded-[22px] border border-emerald-500/40 bg-[var(--safe-soft)] p-5 flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+                        <CheckCircle2 className="h-6 w-6" />
+                      </span>
+                      <div>
+                        <h3 className="font-extrabold text-sm">
+                          Order confirmed!
+                        </h3>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          #{o.orderId.slice(0, 6).toUpperCase()} &middot;{" "}
+                          {formatINR(o.total)}
+                        </p>
                       </div>
                     </div>
-                  ))}
-                </div>
-              );
+                    <Link
+                      href="/orders"
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:opacity-90 transition shrink-0"
+                    >
+                      Track live
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                );
+              }
+
+              return null;
             })}
 
-            {sending && (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="h-2 w-2 rounded-full bg-primary animate-bounce" />
-                <span className="h-2 w-2 rounded-full bg-primary animate-bounce [animation-delay:0.15s]" />
-                <span className="h-2 w-2 rounded-full bg-primary animate-bounce [animation-delay:0.3s]" />
-                <span>Looking up safe dishes for you...</span>
-              </div>
-            )}
+            {sending && <ShimmerSkeletons status={statusText} />}
             <div ref={endRef} />
           </div>
 
-          {/* Quick prompts */}
-          <div className="flex flex-wrap gap-2 pt-3 border-t border-border/60 mb-3">
-            {PROMPTS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => sendText(p)}
-                className="text-xs font-semibold text-foreground/80 hover:text-primary px-2.5 py-1 rounded-full hover:bg-accent transition-colors"
-              >
-                {p}
-              </button>
-            ))}
-          </div>
+          {/* Quick suggestion chips */}
+          {feed.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-3 border-t border-border/60 mb-3">
+              {QUICK_CHIPS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => sendText(p)}
+                  className="text-xs font-semibold rounded-full border border-border bg-background/70 hover:border-primary hover:bg-accent hover:text-accent-foreground px-3 py-1 transition-colors"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Composer */}
           <form
@@ -456,12 +825,12 @@ export default function GeniePage() {
               e.preventDefault();
               sendText(input);
             }}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 pt-1"
           >
             <button
               type="button"
               onClick={toggleSpeak}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold transition shadow-sm ${
                 listening
                   ? "bg-red-600 text-white mic-listening"
                   : "bg-sunny text-[#1b120b] hover:brightness-95"
@@ -473,20 +842,20 @@ export default function GeniePage() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type what you feel like eating"
-              className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              placeholder="Type what you feel like eating…"
+              className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 transition disabled:opacity-50"
+              className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
             >
               Send
             </button>
           </form>
         </section>
 
-        {/* Right: Sticky cart */}
+        {/* Right: Sticky live cart */}
         <CartPanel ctaLabel="Review order" ctaHref="/checkout" />
       </div>
     </AppShell>
