@@ -384,7 +384,7 @@ function DashboardHome() {
           </div>
 
           <div className="rounded-[22px] bg-primary p-5 flex items-center gap-4 text-[#1b120b] shadow-sm">
-            <div className="h-16 w-16 shrink-0 rounded-2xl flex items-center justify-center shadow-md overflow-hidden">
+            <div className="h-16 w-16 shrink-0 rounded-2xl flex items-center justify-center shadow-lg ring-2 ring-white/90 overflow-hidden">
               <img
                 src="/twiggy-gennie-icon.svg"
                 alt="Genie"
