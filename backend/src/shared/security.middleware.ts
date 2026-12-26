@@ -12,8 +12,12 @@ export const securityHeaders: RequestHandler = (req, res, next) => {
   res.setHeader('permissions-policy', 'camera=(), microphone=(self), geolocation=()');
 
   const origin = req.headers.origin;
-  if (origin && env.CORS_ORIGIN) {
-    const allowed = env.CORS_ORIGIN.split(',').map(s => s.trim());
+  if (origin) {
+    const allowed = env.CORS_ORIGIN
+      ? env.CORS_ORIGIN.split(',').map(s => s.trim())
+      : env.NODE_ENV !== 'production'
+        ? [origin]
+        : [];
     if (allowed.includes('*') || allowed.includes(origin)) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('access-control-allow-credentials', 'true');
