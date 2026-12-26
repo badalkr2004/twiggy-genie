@@ -202,6 +202,29 @@
   animation: twinkle 1.8s ease-in-out infinite;
 }
 
+@keyframes confetti-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% { opacity: var(--flake-opacity, 0.9); }
+  85% { opacity: var(--flake-opacity, 0.9); }
+  100% {
+    transform: translate3d(var(--flake-drift, 32px), 110vh, 0) rotate(540deg);
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: fixed;
+  top: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 45;
+  animation: confetti-fall linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .snowflake, .fairy-bulb { animation: none; display: none; }
+  .snowflake, .confetti-piece, .fairy-bulb { animation: none; display: none; }
 }
