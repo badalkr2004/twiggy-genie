@@ -454,9 +454,12 @@ function appendChatRestaurants(restaurants) {
     ]);
     for (const d of (r.dishes || []).slice(0, 2)) {
       card.append(el('div', { class: 'mini-dish' }, [
-        el('div', {}, [
-          el('div', { style: 'font-weight:600;', text: d.name }),
-          el('div', { class: 'small muted', text: `${inr(d.price)} · ${spiceDots(d.spiceLevel)}` }),
+        el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0;' }, [
+          d.imageUrl ? el('img', { src: d.imageUrl, alt: d.name, class: 'dish-thumb-sm', loading: 'lazy' }) : null,
+          el('div', { style: 'min-width:0;' }, [
+            el('div', { style: 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', text: d.name }),
+            el('div', { class: 'small muted', text: `${inr(d.price)} · ${spiceDots(d.spiceLevel)}` }),
+          ]),
         ]),
         el('button', {
           class: 'btn btn-secondary btn-sm',
@@ -598,9 +601,9 @@ function renderExplore() {
   for (const r of state.explore.restaurants) {
     const band = '₹'.repeat(r.priceBand || 2);
     grid.append(el('div', { class: 'rest-card', onclick: () => openRestaurantModal(r.id) }, [
-      el('div', { class: 'rest-banner' }, [
+      el('div', { class: 'rest-banner', style: r.imageUrl ? `background-image:url('${r.imageUrl}')` : '' }, [
         el('span', { class: r.isOpen ? 'badge badge-safe' : 'badge badge-danger', text: r.isOpen ? 'OPEN' : 'CLOSED' }),
-        el('span', { class: 'badge badge-neutral', style: 'background:rgba(15,23,42,0.7);color:#fff;', text: `★ ${r.rating}` }),
+        el('span', { class: 'badge badge-neutral', style: 'background:rgba(15,23,42,0.75);color:#fff;', text: `★ ${r.rating}` }),
       ]),
       el('div', { class: 'rest-body' }, [
         el('h3', { class: 'rest-title', text: r.name }),
@@ -655,17 +658,20 @@ async function openRestaurantModal(id, includeBlocked = false) {
     for (const d of dishes) {
       const inCart = state.cart.items.find(i => i.dishId === d.id)?.qty || 0;
       wrap.append(el('div', { class: `dish-row${d.safe ? '' : ' blocked'}` }, [
-        el('div', {}, [
-          el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
-            el('strong', { text: d.name }),
-            el('span', { class: 'badge badge-neutral', text: d.vegType }),
-            d.jainFriendly ? el('span', { class: 'badge badge-safe', text: 'Jain ✓' }) : null,
-            !d.safe ? el('span', { class: 'badge badge-danger', text: 'Blocked' }) : null,
+        el('div', { style: 'display:flex;align-items:center;gap:12px;min-width:0;' }, [
+          d.imageUrl ? el('img', { src: d.imageUrl, alt: d.name, class: 'dish-thumb', loading: 'lazy' }) : null,
+          el('div', {}, [
+            el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+              el('strong', { text: d.name }),
+              el('span', { class: 'badge badge-neutral', text: d.vegType }),
+              d.jainFriendly ? el('span', { class: 'badge badge-safe', text: 'Jain ✓' }) : null,
+              !d.safe ? el('span', { class: 'badge badge-danger', text: 'Blocked' }) : null,
+            ]),
+            el('div', { class: 'small muted', style: 'margin-top:3px;', text: `${inr(d.price)} · ★ ${d.rating} · ~${d.etaMinutes} min · ${spiceDots(d.spiceLevel)}` }),
+            !d.safe && d.safetyReasons?.length
+              ? el('div', { class: 'small', style: 'color:var(--danger);margin-top:3px;', text: d.safetyReasons.join(' • ') })
+              : null,
           ]),
-          el('div', { class: 'small muted', style: 'margin-top:3px;', text: `${inr(d.price)} · ★ ${d.rating} · ~${d.etaMinutes} min · ${spiceDots(d.spiceLevel)}` }),
-          !d.safe && d.safetyReasons?.length
-            ? el('div', { class: 'small', style: 'color:var(--danger);margin-top:3px;', text: d.safetyReasons.join(' • ') })
-            : null,
         ]),
         d.safe && r.isOpen
           ? (inCart > 0

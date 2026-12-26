@@ -60,9 +60,12 @@ const listRes = await call('GET', '/restaurants?open_only=true');
 assert.equal(listRes.status, 200);
 assert.ok(listRes.body.restaurants.length > 0);
 const firstRest = listRes.body.restaurants[0];
+assert.ok(firstRest.imageUrl?.startsWith('/images/'));
 const detail = await call('GET', `/restaurants/${firstRest.id}?include_blocked=true`);
 assert.equal(detail.status, 200);
+assert.ok(detail.body.restaurant.imageUrl?.startsWith('/images/'));
 assert.ok(detail.body.dishes.length > 0);
+assert.ok(detail.body.dishes.every((d: any) => d.imageUrl?.startsWith('/images/')));
 const safeDish = detail.body.dishes.find((d: any) => d.safe);
 assert.ok(safeDish);
 
