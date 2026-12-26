@@ -166,3 +166,42 @@
   border-radius: 22px;
   box-shadow: 0 2px 12px rgba(36, 19, 9, 0.04);
 }
+
+/* Festive Christmas snowfall & twinkling lights */
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% { opacity: var(--flake-opacity, 0.85); }
+  85% { opacity: var(--flake-opacity, 0.85); }
+  100% {
+    transform: translate3d(var(--flake-drift, 28px), 110vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.snowflake {
+  position: fixed;
+  top: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 45;
+  color: #ffffff;
+  text-shadow: 0 0 6px rgba(186, 230, 253, 0.65);
+  animation: snow-fall linear infinite;
+  will-change: transform;
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.fairy-bulb {
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake, .fairy-bulb { animation: none; display: none; }
+}
