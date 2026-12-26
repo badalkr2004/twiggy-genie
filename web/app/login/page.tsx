@@ -96,8 +96,12 @@ function LoginFormInner() {
       {/* Left espresso brand panel */}
       <div className="hidden lg:flex flex-col justify-between bg-espresso text-[#faf4ee] p-12">
         <div>
-          <Link href="/" className="text-xl font-extrabold text-primary">
-            Twiggy Genie
+          <Link href="/" className="inline-flex items-center gap-2">
+            <img
+              src="/twiggy-genie-dark.svg"
+              alt="Twiggy Genie"
+              className="h-9 w-auto object-contain"
+            />
           </Link>
           <h1 className="mt-8 text-5xl font-extrabold leading-[1.08] tracking-tight">
             Good food that fits how you eat

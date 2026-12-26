@@ -52,8 +52,12 @@ function LandingView() {
       <div className="mx-auto max-w-[1220px] px-4 sm:px-6 py-4 sm:py-6">
         {/* Top bar */}
         <header className="flex items-center justify-between gap-4 mb-5">
-          <Link href="/" className="text-xl font-extrabold tracking-tight text-primary">
-            Twiggy Genie
+          <Link href="/" className="flex items-center gap-2">
+            <img
+              src={dark ? "/twiggy-genie-dark.svg" : "/twiggy-genie-light.svg"}
+              alt="Twiggy Genie"
+              className="h-9 w-auto object-contain"
+            />
           </Link>
           <div className="flex items-center gap-2">
             <button
@@ -380,8 +384,12 @@ function DashboardHome() {
           </div>
 
           <div className="rounded-[22px] bg-primary p-5 flex items-center gap-4 text-[#1b120b] shadow-sm">
-            <div className="h-16 w-16 shrink-0 rounded-2xl bg-sunny/90 flex items-center justify-center text-3xl shadow-inner">
-              😊
+            <div className="h-16 w-16 shrink-0 rounded-2xl bg-white flex items-center justify-center shadow-inner overflow-hidden">
+              <img
+                src="/twiggy-gennie-icon.svg"
+                alt="Genie"
+                className="h-14 w-14 object-contain"
+              />
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="font-extrabold text-lg leading-tight">

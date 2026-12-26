@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "Twiggy Genie — Good food, delivered your way",
   description:
     "Order from restaurants near you. Tell us what you don't eat, and we'll keep it off your plate.",
+  icons: {
+    icon: "/twiggy-gennie-icon.svg",
+    shortcut: "/twiggy-gennie-icon.svg",
+    apple: "/twiggy-gennie-icon.svg",
+  },
 };
 
 export default function RootLayout({

@@ -59,10 +59,14 @@ export function AppShell({
           <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               href="/"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-lg font-extrabold text-primary-foreground shadow-sm transition-transform hover:scale-105"
+              className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden shadow-sm transition-transform hover:scale-105 shrink-0"
               aria-label="Twiggy Genie Home"
             >
-              T
+              <img
+                src="/twiggy-gennie-icon.svg"
+                alt="Twiggy Genie"
+                className="h-10 w-10 object-contain"
+              />
             </Link>
 
             <nav className="hidden md:flex items-center gap-1.5" aria-label="Primary">
