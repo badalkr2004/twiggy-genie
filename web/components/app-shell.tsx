@@ -59,13 +59,13 @@ export function AppShell({
           <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               href="/"
-              className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden shadow-sm transition-transform hover:scale-105 shrink-0"
+              className="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden shadow-sm transition-transform hover:scale-105 shrink-0"
               aria-label="Twiggy Genie Home"
             >
               <img
                 src="/twiggy-gennie-icon.svg"
                 alt="Twiggy Genie"
-                className="h-10 w-10 object-contain"
+                className="h-10 w-10 object-cover scale-110"
               />
             </Link>
 

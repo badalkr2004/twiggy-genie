@@ -513,11 +513,11 @@ export default function GeniePage() {
               <div className="animate-rise-in space-y-5 py-2">
                 <div className="rounded-[24px] bg-gradient-to-br from-accent/80 via-background to-[var(--pastel-butter)]/50 border border-border p-5 sm:p-6">
                   <div className="flex items-start gap-4">
-                    <div className="h-12 w-12 shrink-0 rounded-2xl overflow-hidden bg-white shadow-md animate-float flex items-center justify-center">
+                    <div className="h-12 w-12 shrink-0 rounded-2xl overflow-hidden shadow-md animate-float flex items-center justify-center">
                       <img
                         src="/twiggy-gennie-icon.svg"
                         alt="Genie"
-                        className="h-11 w-11 object-contain"
+                        className="h-12 w-12 object-cover scale-110"
                       />
                     </div>
                     <div>
@@ -581,11 +581,13 @@ export default function GeniePage() {
                     key={item.id}
                     className="flex items-start gap-2.5 animate-rise-in"
                   >
-                    <img
-                      src="/twiggy-gennie-icon.svg"
-                      alt="Genie"
-                      className="mt-0.5 h-7 w-7 shrink-0 rounded-full object-contain bg-white shadow-sm"
-                    />
+                    <span className="mt-0.5 h-7 w-7 shrink-0 rounded-lg overflow-hidden shadow-sm">
+                      <img
+                        src="/twiggy-gennie-icon.svg"
+                        alt="Genie"
+                        className="h-7 w-7 object-cover scale-110"
+                      />
+                    </span>
                     <div className="rounded-2xl rounded-tl-sm border border-border bg-background/70 px-4 py-3 max-w-[88%]">
                       <RichText text={item.text} />
                     </div>
