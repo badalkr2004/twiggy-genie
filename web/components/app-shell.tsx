@@ -11,6 +11,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useApp } from "./app-provider";
+import { GenieBanner } from "./genie-banner";
 import { formatAllergen } from "@/lib/api";
 
 const NAV_ITEMS = [
@@ -144,6 +145,8 @@ export function AppShell({
             </Link>
           </div>
         )}
+
+        <GenieBanner />
 
         <main>{children}</main>
       </div>
