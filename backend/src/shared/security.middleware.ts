@@ -9,7 +9,7 @@ export const securityHeaders: RequestHandler = (req, res, next) => {
   res.setHeader('x-content-type-options', 'nosniff');
   res.setHeader('x-frame-options', 'DENY');
   res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
-  res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('permissions-policy', 'camera=(), microphone=(self), geolocation=()');
 
   const origin = req.headers.origin;
   if (origin && env.CORS_ORIGIN) {
