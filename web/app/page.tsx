@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Search, Moon, Sun, Check } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { AppShell } from "@/components/app-shell";
+import { DashboardSkeleton } from "@/components/skeletons";
 import { VegMark } from "@/components/veg-mark";
 import {
   apiFetch,
@@ -242,22 +243,19 @@ function DashboardHome() {
   const [dishes, setDishes] = useState<Dish[]>([]);
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [fetching, setFetching] = useState(true);
 
   useEffect(() => {
     if (!token) return;
     const q = query.trim();
-    apiFetch<Dish[]>(`/search${q ? `?query=${encodeURIComponent(q)}` : ""}`, { token })
-      .then(setDishes)
-      .catch(() => {});
-    apiFetch<{ restaurants: RestaurantSummary[] }>(
-      `/restaurants?open_only=true${q ? `&query=${encodeURIComponent(q)}` : ""}`,
-      { token },
-    )
-      .then((d) => setRestaurants(d.restaurants))
-      .catch(() => {});
-    apiFetch<OrderRecord[]>("/orders", { token })
-      .then(setOrders)
-      .catch(() => {});
+    Promise.all([
+      apiFetch<Dish[]>(`/search${q ? `?query=${encodeURIComponent(q)}` : ""}`, { token }).then(setDishes).catch(() => {}),
+      apiFetch<{ restaurants: RestaurantSummary[] }>(
+        `/restaurants?open_only=true${q ? `&query=${encodeURIComponent(q)}` : ""}`,
+        { token },
+      ).then((d) => setRestaurants(d.restaurants)).catch(() => {}),
+      apiFetch<OrderRecord[]>("/orders", { token }).then(setOrders).catch(() => {}),
+    ]).finally(() => setFetching(false));
   }, [token, query]);
 
   const activeOrder = useMemo(
@@ -297,6 +295,10 @@ function DashboardHome() {
       </div>
 
       {/* 3-Column Bento Grid matching screens/web/Home.png */}
+      {fetching ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
       <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.15fr_0.95fr] gap-4 mb-5">
         {/* Today's meals */}
         <div className="soft-card p-5">
@@ -480,7 +482,7 @@ function DashboardHome() {
             <button
               type="button"
               onClick={async () => {
-                if (await setCartQty(featured.id, 1)) toast(`Added ${featured.name}`, "success");
+                if (await setCartQty(featured.id, 1, { name: featured.name, price: featured.price, vegType: featured.vegType })) toast(`Added ${featured.name}`, "success");
               }}
               className="mt-3 flex w-full items-center justify-center rounded-full bg-primary py-3 text-sm font-bold text-primary-foreground hover:opacity-95 transition"
             >
@@ -524,7 +526,7 @@ function DashboardHome() {
                   <button
                     type="button"
                     onClick={async () => {
-                      if (await setCartQty(d.id, 1)) toast(`Added ${d.name}`, "success");
+                      if (await setCartQty(d.id, 1, { name: d.name, price: d.price, vegType: d.vegType })) toast(`Added ${d.name}`, "success");
                     }}
                     className="rounded-full bg-primary px-4 py-1.5 text-sm font-bold text-primary-foreground hover:opacity-90 transition"
                   >
@@ -583,6 +585,8 @@ function DashboardHome() {
           ))}
         </div>
       </section>
+        </>
+      )}
     </AppShell>
   );
 }

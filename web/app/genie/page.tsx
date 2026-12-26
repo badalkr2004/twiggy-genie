@@ -678,7 +678,7 @@ export default function GeniePage() {
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    if (await setCartQty(d.id, 1)) {
+                                    if (await setCartQty(d.id, 1, { name: d.name, price: d.price, vegType: d.vegType })) {
                                       toast(`Added ${d.name}`, "success");
                                     }
                                   }}

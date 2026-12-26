@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CartPanel } from "@/components/cart-panel";
+import { MenuSkeleton } from "@/components/skeletons";
 import { VegMark } from "@/components/veg-mark";
 import { useApp } from "@/components/app-provider";
 import {
@@ -60,9 +61,7 @@ export default function RestaurantMenuPage() {
   return (
     <AppShell>
       {!r ? (
-        <div className="soft-card p-10 text-center text-muted-foreground">
-          Loading menu...
-        </div>
+        <MenuSkeleton />
       ) : (
         <>
           {/* Hero banner card */}
@@ -182,7 +181,7 @@ export default function RestaurantMenuPage() {
                           <button
                             type="button"
                             onClick={async () => {
-                              if (await setCartQty(d.id, 1)) {
+                              if (await setCartQty(d.id, 1, { name: d.name, price: d.price, vegType: d.vegType })) {
                                 toast(`Added ${d.name}`, "success");
                               }
                             }}

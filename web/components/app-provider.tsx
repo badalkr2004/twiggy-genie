@@ -6,9 +6,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
-import { apiFetch, type Cart, type Profile } from "@/lib/api";
+import { apiFetch, type Bill, type Cart, type Profile } from "@/lib/api";
 
 const EMPTY_CART: Cart = {
   items: [],
@@ -20,6 +21,28 @@ const EMPTY_CART: Cart = {
   overBudget: false,
   needsExtraConfirmation: false,
 };
+
+function computeBill(subtotal: number): Bill {
+  if (subtotal <= 0) {
+    return { subtotal: 0, deliveryFee: 0, platformFee: 0, taxes: 0, grandTotal: 0 };
+  }
+  const deliveryFee = subtotal >= 499 ? 0 : 29;
+  const platformFee = 9;
+  const taxes = Math.round(subtotal * 0.05);
+  return {
+    subtotal,
+    deliveryFee,
+    platformFee,
+    taxes,
+    grandTotal: subtotal + deliveryFee + platformFee + taxes,
+  };
+}
+
+export interface OptimisticDishMeta {
+  name: string;
+  price: number;
+  vegType?: string;
+}
 
 type ToastItem = { id: number; message: string; type: "info" | "success" | "error" };
 
@@ -33,7 +56,7 @@ interface AppContextValue {
   setSession: (token: string) => Promise<void>;
   refreshProfile: () => Promise<Profile | null>;
   refreshCart: () => Promise<void>;
-  setCartQty: (dishId: string, qty: number) => Promise<boolean>;
+  setCartQty: (dishId: string, qty: number, meta?: OptimisticDishMeta) => Promise<boolean>;
   clearCart: () => Promise<void>;
   applyCart: (next: Cart) => void;
   logout: () => Promise<void>;
@@ -46,9 +69,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [cart, setCart] = useState<Cart>(EMPTY_CART);
+  const cartRef = useRef<Cart>(EMPTY_CART);
   const [loading, setLoading] = useState(true);
   const [dark, setDark] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   const toast = useCallback(
     (message: string, type: ToastItem["type"] = "info") => {
@@ -83,19 +111,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart(EMPTY_CART);
   }, []);
 
-  const loadWithToken = useCallback(
-    async (tok: string) => {
-      const [p, c] = await Promise.all([
-        apiFetch<Profile>("/profile", { token: tok }),
-        apiFetch<Cart>("/cart", { token: tok }),
-      ]);
-      setToken(tok);
-      setProfile(p);
-      setCart(c);
-      return p;
-    },
-    [],
-  );
+  const loadWithToken = useCallback(async (tok: string) => {
+    const [p, c] = await Promise.all([
+      apiFetch<Profile>("/profile", { token: tok }),
+      apiFetch<Cart>("/cart", { token: tok }),
+    ]);
+    setToken(tok);
+    setProfile(p);
+    setCart(c);
+    return p;
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem("twiggy_token");
@@ -130,34 +155,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   const setCartQty = useCallback(
-    async (dishId: string, qty: number) => {
+    async (dishId: string, qty: number, meta?: OptimisticDishMeta) => {
       if (!token) {
         toast("Please log in to add dishes to your cart", "info");
         return false;
       }
+
+      // Instant optimistic update (rolls back automatically if server rejects)
+      const prevCart = cartRef.current;
+      const safeQty = Math.max(0, qty);
+      const exists = prevCart.items.some((i) => i.dishId === dishId);
+      let nextItems = prevCart.items;
+      if (safeQty === 0) {
+        nextItems = prevCart.items.filter((i) => i.dishId !== dishId);
+      } else if (exists) {
+        nextItems = prevCart.items.map((i) =>
+          i.dishId === dishId ? { ...i, qty: safeQty } : i,
+        );
+      } else if (meta) {
+        nextItems = [
+          ...prevCart.items,
+          { dishId, name: meta.name, price: meta.price, qty: safeQty, vegType: meta.vegType },
+        ];
+      }
+
+      if (nextItems !== prevCart.items) {
+        const total = nextItems.reduce((sum, i) => sum + i.price * i.qty, 0);
+        setCart({
+          ...prevCart,
+          items: nextItems,
+          total,
+          bill: computeBill(total),
+          overBudget: profile ? total > profile.budget : prevCart.overBudget,
+          needsExtraConfirmation: total > 2000,
+        });
+      }
+
       try {
-        const next = await apiFetch<Cart>("/cart/items", {
+        const serverCart = await apiFetch<Cart>("/cart/items", {
           method: "PUT",
-          body: { dishId, qty },
+          body: { dishId, qty: safeQty },
           token,
         });
-        setCart(next);
+        setCart(serverCart);
         return true;
       } catch (err) {
+        setCart(prevCart);
         toast((err as Error).message, "error");
         return false;
       }
     },
-    [token, toast],
+    [token, profile, toast],
   );
 
   const clearCart = useCallback(async () => {
     if (!token) return;
+    const prevCart = cartRef.current;
+    setCart(EMPTY_CART);
     try {
       const next = await apiFetch<Cart>("/cart", { method: "DELETE", token });
       setCart(next);
       toast("Cart cleared");
     } catch (err) {
+      setCart(prevCart);
       toast((err as Error).message, "error");
     }
   }, [token, toast]);
@@ -214,7 +274,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg transition-all ${
+            className={`animate-rise-in pointer-events-auto rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg transition-all ${
               t.type === "error"
                 ? "bg-red-600 text-white"
                 : t.type === "success"

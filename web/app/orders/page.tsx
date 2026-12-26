@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { OrdersSkeleton } from "@/components/skeletons";
 import { useApp } from "@/components/app-provider";
 import {
   API_BASE,
@@ -34,6 +35,7 @@ export default function OrdersPage() {
   const router = useRouter();
   const { token, loading, applyCart, toast } = useApp();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [fetching, setFetching] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const streamsRef = useRef<AbortController[]>([]);
 
@@ -94,6 +96,8 @@ export default function OrdersPage() {
       }
     } catch (err) {
       toast((err as Error).message, "error");
+    } finally {
+      setFetching(false);
     }
   }, [token, selectedId, stopStreams, toast]);
 
@@ -119,17 +123,28 @@ export default function OrdersPage() {
       router.push("/checkout");
     } catch (err) {
       toast((err as Error).message, "error");
+    } finally {
+      setFetching(false);
     }
   }
 
   async function handleCancel(orderId: string) {
     if (!token) return;
+    const prevOrders = orders;
+    setOrders((list) =>
+      list.map((o) =>
+        o.orderId === orderId ? { ...o, status: "CANCELLED", cancellable: false } : o,
+      ),
+    );
     try {
       await apiFetch(`/orders/${orderId}/cancel`, { method: "POST", token });
       toast("Order cancelled");
       loadOrders();
     } catch (err) {
+      setOrders(prevOrders);
       toast((err as Error).message, "error");
+    } finally {
+      setFetching(false);
     }
   }
 
@@ -148,7 +163,9 @@ export default function OrdersPage() {
 
   return (
     <AppShell>
-      {!active ? (
+      {fetching ? (
+        <OrdersSkeleton />
+      ) : !active ? (
         <div className="soft-card p-12 text-center">
           <h1 className="text-2xl font-extrabold mb-2">No orders yet</h1>
           <p className="text-sm text-muted-foreground mb-5">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { OpsSkeleton } from "@/components/skeletons";
 import { useApp } from "@/components/app-provider";
 import { apiFetch, formatINR, type AdminOverview } from "@/lib/api";
 
@@ -55,6 +56,10 @@ export default function OpsPage() {
       </div>
 
       {/* KPI grid */}
+      {!overview ? (
+        <OpsSkeleton />
+      ) : (
+        <>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
         {kpiCards.map((item) => (
           <div key={item.label} className="soft-card p-5">
@@ -154,6 +159,8 @@ export default function OpsPage() {
           </section>
         </div>
       </div>
+        </>
+      )}
     </AppShell>
   );
 }
