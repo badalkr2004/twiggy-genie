@@ -10,6 +10,7 @@ import React, {
   useState,
 } from "react";
 import { apiFetch, type Bill, type Cart, type Profile } from "@/lib/api";
+import { GenieWelcomeModal } from "./genie-welcome-modal";
 
 const EMPTY_CART: Cart = {
   items: [],
@@ -270,6 +271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider value={value}>
       {children}
+      <GenieWelcomeModal />
       <div className="fixed bottom-20 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none">
         {toasts.map((t) => (
           <div
