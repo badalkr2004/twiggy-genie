@@ -19,6 +19,9 @@ const state = {
   pending: null,
   explore: { cuisine: '', openOnly: true, restaurants: [], cuisines: [] },
   activeStreams: [],
+  voiceEnabled: localStorage.getItem('twiggy_voice') === '1',
+  listening: false,
+  recognition: null,
 };
 
 function el(tag, attrs = {}, children = []) {
@@ -543,6 +546,7 @@ $('#chat-form').onsubmit = async e => {
         } else if (ev.type === 'reply') {
           log.append(el('div', { class: 'msg msg-bot', text: ev.text }));
           state.messages.push({ role: 'assistant', content: ev.text });
+          speakReply(ev.text);
         }
         log.scrollTop = log.scrollHeight;
       }
@@ -1018,8 +1022,89 @@ async function loadOps() {
 
 $('#ops-refresh-btn').onclick = loadOps;
 
+/* ---------------- VOICE AGENT (Web Speech STT + TTS) ---------------- */
+function updateVoiceUi() {
+  const btn = $('#voice-tts-toggle');
+  if (btn) btn.textContent = state.voiceEnabled ? 'Voice: On' : 'Voice: Off';
+  const mic = $('#voice-mic-btn');
+  if (mic) mic.classList.toggle('listening', state.listening);
+}
+
+function stopSpeaking() {
+  try { window.speechSynthesis?.cancel(); } catch {}
+}
+
+function speakReply(text) {
+  if (!state.voiceEnabled || !window.speechSynthesis || !text) return;
+  stopSpeaking();
+  const clean = text.replace(/[#*_`]/g, '').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '').trim();
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'en-IN';
+  utter.rate = 1.03;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = voices.find(v => v.lang === 'en-IN') || voices.find(v => v.lang.startsWith('en'));
+  if (preferred) utter.voice = preferred;
+  window.speechSynthesis.speak(utter);
+}
+
+function toggleVoiceInput() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    return toast('Voice input requires Chrome, Edge, or Safari.', 'error');
+  }
+  if (state.listening && state.recognition) {
+    state.recognition.stop();
+    return;
+  }
+  stopSpeaking();
+  if (!state.voiceEnabled) {
+    state.voiceEnabled = true;
+    localStorage.setItem('twiggy_voice', '1');
+  }
+  const rec = new SpeechRec();
+  rec.lang = 'en-IN';
+  rec.interimResults = true;
+  rec.continuous = false;
+  state.recognition = rec;
+  state.listening = true;
+  updateVoiceUi();
+
+  let finalTranscript = '';
+  rec.onresult = event => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const piece = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalTranscript += piece;
+      else interim += piece;
+    }
+    $('#chat-input').value = (finalTranscript + interim).trim();
+  };
+  rec.onerror = err => {
+    if (err.error !== 'aborted') toast(`Voice error: ${err.error}`, 'error');
+  };
+  rec.onend = () => {
+    state.listening = false;
+    state.recognition = null;
+    updateVoiceUi();
+    if (finalTranscript.trim()) {
+      $('#chat-input').value = finalTranscript.trim();
+      $('#chat-form').requestSubmit();
+    }
+  };
+  rec.start();
+}
+
+$('#voice-tts-toggle').onclick = () => {
+  state.voiceEnabled = !state.voiceEnabled;
+  localStorage.setItem('twiggy_voice', state.voiceEnabled ? '1' : '0');
+  if (!state.voiceEnabled) stopSpeaking();
+  updateVoiceUi();
+};
+$('#voice-mic-btn').onclick = toggleVoiceInput;
+
 /* ---------------- BOOT ---------------- */
 applyTheme();
+updateVoiceUi();
 renderAllergenChips($('#auth-allergens'), state.authAllergens);
 if (state.token) {
   enterApp(state.token).catch(() => signOutLocal());

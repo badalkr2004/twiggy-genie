@@ -140,7 +140,8 @@
               <div class="small muted">AI searches &amp; builds carts. Code enforces safety &amp; confirmations.</div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <select id="chat-history-select" class="input" style="max-width:190px;padding:6px 8px;font-size:12px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="voice-tts-toggle" title="Toggle spoken replies">Voice: Off</button>
+              <select id="chat-history-select" class="input" style="max-width:170px;padding:6px 8px;font-size:12px;">
                 <option value="">Recent chats...</option>
               </select>
               <button class="btn btn-ghost btn-sm" id="chat-clear-btn">New chat</button>
@@ -157,7 +158,8 @@
           </div>
 
           <form id="chat-form" class="chat-form">
-            <input id="chat-input" class="input" placeholder="Ask Genie what you're craving, budget, spice, or ETA..." autocomplete="off">
+            <button type="button" id="voice-mic-btn" class="btn-mic" title="Speak to Genie (en-IN)" aria-label="Voice input">&#x1F3A4;</button>
+            <input id="chat-input" class="input" placeholder="Ask or speak what you're craving, budget, spice, or ETA..." autocomplete="off">
             <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
           </form>
         </div>
