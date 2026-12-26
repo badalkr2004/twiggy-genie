@@ -4,6 +4,7 @@ import { catalogRepository } from './catalog.repository.js';
 import type { RestaurantsQuery, SearchInput } from './catalog.schema.js';
 import { etaMinutes } from './eta.js';
 import { isWithinOpenHours } from './hours.js';
+import { dishImageUrl, restaurantImageUrl } from './images.js';
 
 export const catalogService = {
   async search(diner: Diner, filters: SearchInput) {
@@ -12,6 +13,7 @@ export const catalogService = {
       .filter(row => isSafe(diner, row.dishes))
       .map(({ dishes, restaurants }) => ({
         ...dishes,
+        imageUrl: dishes.imageUrl ?? dishImageUrl(dishes.name, restaurants.cuisine),
         restaurantName: restaurants.name,
         cuisine: restaurants.cuisine,
         restaurantRating: restaurants.rating,
@@ -44,6 +46,7 @@ export const catalogService = {
         const s = stats.get(r.id) ?? { total: 0, safe: 0, minPrice: 0, minPrep: 20 };
         return {
           ...r,
+          imageUrl: r.imageUrl ?? restaurantImageUrl(r.cuisine),
           isOpenNow: r.isOpen && isWithinOpenHours(r.openHours),
           totalDishes: s.total,
           safeDishes: s.safe,
@@ -61,6 +64,7 @@ export const catalogService = {
       const verdict = explainSafety(diner, dish);
       return {
         ...dish,
+        imageUrl: dish.imageUrl ?? dishImageUrl(dish.name, restaurant.cuisine),
         safe: verdict.allowed,
         safetyReasons: verdict.reasons,
         etaMinutes: etaMinutes(diner, restaurant, dish.prepMinutes),
@@ -70,6 +74,7 @@ export const catalogService = {
     return {
       restaurant: {
         ...restaurant,
+        imageUrl: restaurant.imageUrl ?? restaurantImageUrl(restaurant.cuisine),
         isOpenNow: restaurant.isOpen && isWithinOpenHours(restaurant.openHours),
         totalDishes: enriched.length,
         safeDishes: enriched.filter(d => d.safe).length,

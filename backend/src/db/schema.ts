@@ -71,6 +71,7 @@ export const restaurants = pgTable("restaurants", {
   name: text("name").notNull(),
   city: text("city").notNull(),
   cuisine: text("cuisine").notNull(),
+  imageUrl: text("image_url"),
   lat: real("lat").notNull(),
   lng: real("lng").notNull(),
   rating: real("rating").notNull(),
@@ -85,6 +86,7 @@ export const dishes = pgTable("dishes", {
     .notNull()
     .references(() => restaurants.id),
   name: text("name").notNull(),
+  imageUrl: text("image_url"),
   vegType: text("veg_type", { enum: ["veg", "egg", "nonveg"] }).notNull(),
   jainFriendly: boolean("jain_friendly").notNull(),
   spiceLevel: integer("spice_level").notNull(),
