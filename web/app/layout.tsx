@@ -5,7 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppProvider } from "@/components/app-provider";
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Good food, delivered your way",
+  title: "Twiggy Genie | Good food, delivered your way",
   description:
     "Order from restaurants near you. Tell us what you don't eat, and we'll keep it off your plate.",
   icons: {
