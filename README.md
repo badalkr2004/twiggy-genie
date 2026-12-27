@@ -127,7 +127,7 @@ bun run dev              # starts API + /mcp on http://localhost:3000
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `DATABASE_URL` | **Yes** | — | PostgreSQL connection string *(for Supabase on IPv4-only networks, use the Session Pooler URL and URL-encode `@` as `%40`)* |
+| `DATABASE_URL` | **Yes** | — | PostgreSQL connection string |
 | `PORT` | No | `3000` | HTTP server port |
 | `NODE_ENV` | No | `development` | `development` \| `test` \| `production` |
 | `CORS_ORIGIN` | No | — | Allowed frontend origin (e.g. `http://localhost:3001` or `https://twiggy-genie.badalkrdev.in`) |
