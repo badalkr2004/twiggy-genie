@@ -187,22 +187,36 @@ export default function GeniePage() {
   const [sending, setSending] = useState(false);
   const [statusText, setStatusText] = useState("Finding the best picks for you…");
   const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState<"sarvam" | "browser">("browser");
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cityCtx, setCityCtx] = useState<CityContext | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceOnRef = useRef(false);
+  const voiceProviderRef = useRef<"sarvam" | "browser">("browser");
   const abortRef = useRef<AbortController | null>(null);
   const restoredRef = useRef(false);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+  }, []);
 
   const stopGeneration = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
     }
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    stopAudio();
     setSending(false);
-  }, []);
+  }, [stopAudio]);
 
   const syncUrlConversation = useCallback((id: string | null) => {
     if (typeof window === "undefined") return;
@@ -217,7 +231,9 @@ export default function GeniePage() {
   }, [loading, token, router]);
 
   useEffect(() => {
-    setVoiceOn(localStorage.getItem("twiggy_voice") === "1");
+    const saved = localStorage.getItem("twiggy_voice") === "1";
+    voiceOnRef.current = saved;
+    setVoiceOn(saved);
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -241,6 +257,15 @@ export default function GeniePage() {
     apiFetch<CityContext>("/suggestions/context", { token })
       .then(setCityCtx)
       .catch(() => {});
+    apiFetch<{ enabled: boolean; provider: "sarvam" | "browser" }>("/voice/config", { token })
+      .then((cfg) => {
+        voiceProviderRef.current = cfg.provider;
+        setVoiceProvider(cfg.provider);
+      })
+      .catch(() => {
+        voiceProviderRef.current = "browser";
+        setVoiceProvider("browser");
+      });
   }, [token, profile?.city]);
 
   useEffect(() => {
@@ -248,14 +273,71 @@ export default function GeniePage() {
   }, [feed, sending]);
 
   const speak = useCallback(
-    (text: string) => {
-      if (!voiceOn || typeof window === "undefined" || !window.speechSynthesis)
-        return;
-      window.speechSynthesis.cancel();
-      const clean = text
+    async (text: string) => {
+      if (!voiceOnRef.current || typeof window === "undefined") return;
+      stopAudio();
+      // Build a short, natural spoken summary (fast TTS + no robotic bullet reading)
+      const billMatch = text.match(/(?:total|grand\s*total|=)\s*₹?\s*([\d,]+(?:\.\d+)?)/i);
+      const askPlace = /shall i place|confirm|place the order/i.test(text);
+      const lines = text
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
         .replace(/[#*_`•]/g, "")
         .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "")
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter((l) => l && !/^(spice|rating|eta|veg\b|peanut|dairy|soy|egg|gluten|shellfish|tree nut|subtotal|bill:|₹)/i.test(l));
+
+      let clean = lines
+        .slice(0, 2)
+        .join(". ")
+        .replace(/₹\s*([\d,]+(?:\.\d+)?)/g, "$1 rupees")
+        .replace(/\([^)]*\)/g, "")
+        .replace(/[·—–|]/g, ", ")
+        .replace(/\s+/g, " ")
         .trim();
+
+      if (billMatch && !/rupees/i.test(clean)) {
+        clean += `. Total is ${billMatch[1].replace(/,/g, "")} rupees.`;
+      }
+      if (askPlace && !/shall i place|confirm/i.test(clean)) {
+        clean += " Shall I place it?";
+      }
+      clean = clean.replace(/\.\s*\./g, ".").replace(/,\s*\./g, ".").trim().slice(0, 220);
+      if (!clean) return;
+
+      if (voiceProviderRef.current === "sarvam" && token) {
+        try {
+          const { audioBase64, contentType } = await apiFetch<{
+            audioBase64: string;
+            contentType: string;
+          }>("/voice/tts", {
+            method: "POST",
+            token,
+            body: { text: clean, languageCode: "en-IN" },
+          });
+          const raw = window.atob(audioBase64);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          const blobUrl = URL.createObjectURL(
+            new Blob([bytes], { type: contentType || "audio/wav" }),
+          );
+          const audio = new Audio(blobUrl);
+          audioRef.current = audio;
+          const cleanup = () => {
+            URL.revokeObjectURL(blobUrl);
+            if (audioRef.current === audio) audioRef.current = null;
+          };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
+          await audio.play();
+          return;
+        } catch (err) {
+          console.warn("Sarvam TTS playback/fetch failed:", err);
+          toast(`Voice reply error: ${(err as Error).message}`, "error");
+        }
+      }
+
+      if (!window.speechSynthesis) return;
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = "en-IN";
       utter.rate = 1.03;
@@ -266,7 +348,7 @@ export default function GeniePage() {
       if (preferred) utter.voice = preferred;
       window.speechSynthesis.speak(utter);
     },
-    [voiceOn],
+    [token, stopAudio],
   );
 
   async function sendText(rawText: string) {
@@ -505,15 +587,146 @@ export default function GeniePage() {
   function toggleVoiceReply() {
     setVoiceOn((prev) => {
       const next = !prev;
+      voiceOnRef.current = next;
       localStorage.setItem("twiggy_voice", next ? "1" : "0");
-      if (!next && typeof window !== "undefined") {
-        window.speechSynthesis?.cancel();
-      }
+      if (!next) stopAudio();
       return next;
     });
   }
 
-  function toggleSpeak() {
+  async function toggleSpeak() {
+    if (transcribing) return;
+
+    // Sarvam AI high-quality STT via MediaRecorder (works in all browsers + great Hinglish)
+    if (voiceProvider === "sarvam" && token && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      if (listening && mediaRecRef.current) {
+        mediaRecRef.current.stop();
+        return;
+      }
+      stopAudio();
+      if (!voiceOnRef.current) {
+        voiceOnRef.current = true;
+        setVoiceOn(true);
+        localStorage.setItem("twiggy_voice", "1");
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType =
+          typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/mp4")
+              ? "audio/mp4"
+              : "audio/webm";
+        const recorder = new MediaRecorder(stream, { mimeType });
+        const chunks: BlobPart[] = [];
+        mediaRecRef.current = recorder;
+        setListening(true);
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) chunks.push(ev.data);
+        };
+
+        // Auto-stop on pause using lightweight Web Audio silence detection (VAD)
+        let silenceTimer: number | null = null;
+        let hasSpoken = false;
+        let vadInterval: number | null = null;
+        let audioCtx: AudioContext | null = null;
+        let maxTimer: number | null = null;
+
+        const cleanupVad = () => {
+          if (vadInterval !== null) {
+            window.clearInterval(vadInterval);
+            vadInterval = null;
+          }
+          if (maxTimer !== null) {
+            window.clearTimeout(maxTimer);
+            maxTimer = null;
+          }
+          if (audioCtx) {
+            audioCtx.close().catch(() => {});
+            audioCtx = null;
+          }
+        };
+
+        try {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+
+          vadInterval = window.setInterval(() => {
+            if (recorder.state !== "recording") return;
+            analyser.getByteTimeDomainData(data);
+            let sumSq = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / data.length);
+            if (rms > 0.025) {
+              hasSpoken = true;
+              silenceTimer = null;
+            } else if (hasSpoken) {
+              if (silenceTimer === null) silenceTimer = Date.now();
+              else if (Date.now() - silenceTimer > 800) {
+                cleanupVad();
+                if (recorder.state === "recording") recorder.stop();
+              }
+            }
+          }, 100);
+
+          // Safety cap: stop after 20 seconds max
+          maxTimer = window.setTimeout(() => {
+            cleanupVad();
+            if (recorder.state === "recording") recorder.stop();
+          }, 20_000);
+        } catch {
+          // If AudioContext fails, user can still tap Stop manually
+        }
+
+        recorder.onstop = async () => {
+          cleanupVad();
+          stream.getTracks().forEach((t) => t.stop());
+          setListening(false);
+          mediaRecRef.current = null;
+          const blob = new Blob(chunks, { type: mimeType });
+          if (blob.size < 200) return;
+          setTranscribing(true);
+          try {
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binary = "";
+            for (const b of bytes) binary += String.fromCharCode(b);
+            const audioBase64 = window.btoa(binary);
+            const { transcript } = await apiFetch<{ transcript: string }>("/voice/stt", {
+              method: "POST",
+              token,
+              body: { audioBase64, mimeType, languageCode: "unknown" },
+            });
+            if (transcript) {
+              setInput(transcript);
+              sendText(transcript);
+            } else {
+              toast("Could not catch that — try speaking again", "error");
+            }
+          } catch (err) {
+            toast((err as Error).message, "error");
+          } finally {
+            setTranscribing(false);
+          }
+        };
+        recorder.start();
+        return;
+      } catch (err) {
+        setListening(false);
+        toast(`Could not access mic: ${(err as Error).message}`, "error");
+        return;
+      }
+    }
+
+    // Browser fallback (Web Speech API)
     const w = window as any;
     const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -524,7 +737,7 @@ export default function GeniePage() {
       recRef.current.stop();
       return;
     }
-    window.speechSynthesis?.cancel();
+    stopAudio();
     if (!voiceOn) {
       setVoiceOn(true);
       localStorage.setItem("twiggy_voice", "1");
@@ -1056,8 +1269,9 @@ export default function GeniePage() {
               <button
                 type="button"
                 onClick={toggleSpeak}
-                aria-label={listening ? "Stop voice input" : "Speak"}
-                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer ${
+                disabled={transcribing}
+                aria-label={listening ? "Stop voice input" : transcribing ? "Transcribing audio" : "Speak"}
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer disabled:opacity-60 ${
                   listening
                     ? "bg-red-600 text-white mic-listening"
                     : "bg-sunny text-[#1b120b] hover:brightness-95"
@@ -1065,7 +1279,7 @@ export default function GeniePage() {
               >
                 <Mic className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">
-                  {listening ? "Stop" : "Speak"}
+                  {listening ? "Stop" : transcribing ? "..." : "Speak"}
                 </span>
               </button>
               <input

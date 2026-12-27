@@ -40,7 +40,8 @@ All modules follow `routes → controller → service → repository` under `bac
 | Module | Responsibility |
 |---|---|
 | `modules/auth` | Signup/login (`bcryptjs`), expiring/revocable SHA-256 bearer tokens, active sessions (`logout`, `logout-all`), gated `/api/eval/token`, multi-address CRUD, user audit log |
-| `modules/catalog` | Dish search (wildcard cuisine match), restaurant discovery with safe dish counts, `?include_blocked=true` safety explanations, ETA calculation, IST `open_hours` parser (`Asia/Kolkata`, overnight supported) |
+| `modules/catalog` | Dish search (wildcard cuisine match), restaurant discovery with safe dish counts, `?include_blocked=true` safety explanations, ETA calculation, IST `open_hours` parser (`Asia/Kolkata`, overnight supported), live weather + time-of-day context (`GET /api/suggestions/context` via Open-Meteo with 15-min cache) |
+| `modules/voice` | Optional Sarvam AI voice assistant (`GET /api/voice/config`, `POST /api/voice/stt` Saaras, `POST /api/voice/tts` Bulbul) with rate limiting and automatic browser Web Speech API fallback |
 | `modules/cart` | Single-restaurant cart enforcement, itemized bill breakdown (subtotal, delivery fee, platform fee, 5% GST, grand total), clear cart |
 | `modules/orders` | Confirmation preview, atomic order placement, order history, 1-click reorder with guardrail re-check, atomic cancellation, live SSE status stream (`/api/orders/:id/stream`) |
 | `modules/payments` | Razorpay order creation (live API or deterministic mock fallback), constant-time HMAC-SHA256 verification, webhook handler, automatic `REFUNDED` transition on cancel |

@@ -3,7 +3,7 @@
 AI-native food ordering platform across 6 Indian cities featuring:
 - **Twiggy Commerce API** (`backend/`): Express 5 + PostgreSQL (Drizzle ORM) — auth, profiles, restaurants, menus, ETA calculation, single-restaurant carts, order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), live SSE order stream, and Razorpay payments (with mock fallback).
 - **Remote MCP Server** (`/mcp`): Stateless Streamable HTTP with per-user bearer auth and **11 typed tools**.
-- **Genie Web App** (`web/`): Next.js streaming chat with visible tool calls, live cart panel, voice ordering, persistent rich chat history, and one-click MCP client configs in **Profile**.
+- **Genie Web App** (`web/`): Next.js streaming chat with visible tool calls, live cart panel, voice ordering (Sarvam AI STT/TTS with browser fallback), Hinglish support, live weather & time-of-day suggestions, persistent rich chat history, Markdown tables/callouts, and one-click MCP client configs in **Profile**.
 
 See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) for the full architecture and security model.
 
@@ -143,6 +143,8 @@ bun run dev              # starts API + /mcp on http://localhost:3000
 | `LLM_FALLBACK_BASE_URL` / `_API_KEY` / `_MODEL` | No | — | Optional fallback provider used automatically on `429` / `5xx` |
 | `LLM_PRICE_IN` / `LLM_PRICE_OUT` | No | — | Optional USD per 1M input/output tokens for eval cost reporting |
 | `RAZORPAY_KEY_ID` / `_KEY_SECRET` / `_WEBHOOK_SECRET` | No | — | Leave blank for local mock payment mode |
+| `SARVAM_API_KEY` | No | — | Optional Sarvam AI key for high-quality Indian English/Hinglish STT (`saaras:v3`) & TTS (`bulbul:v3`); falls back to browser voice if unset |
+| `SARVAM_STT_MODEL` / `_TTS_MODEL` / `_TTS_SPEAKER` | No | `saaras:v3` / `bulbul:v3` / `priya` | Optional Sarvam voice model & speaker overrides |
 
 #### Popular OpenAI-Compatible LLM Base URLs
 

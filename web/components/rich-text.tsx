@@ -58,6 +58,24 @@ function renderInline(text: string): React.ReactNode[] {
   return nodes;
 }
 
+function isTableRow(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith("|") && t.endsWith("|") && t.split("|").length >= 3;
+}
+
+function isSeparatorRow(line: string): boolean {
+  const t = line.trim();
+  return /^\|(?:\s*:?-+:?\s*\|)+$/.test(t);
+}
+
+function parseCells(line: string): string[] {
+  return line
+    .trim()
+    .slice(1, -1)
+    .split("|")
+    .map((c) => c.trim());
+}
+
 /**
  * Clean, human-friendly block markdown renderer for Genie responses.
  */
@@ -70,6 +88,104 @@ export function RichText({ text }: { text: string }) {
   while (i < lines.length) {
     const raw = lines[i].trim();
     if (!raw) {
+      i++;
+      continue;
+    }
+
+    // Markdown table (tolerates optional blank lines between rows)
+    if (isTableRow(raw)) {
+      const tableRows: string[] = [];
+      while (i < lines.length) {
+        const curr = lines[i].trim();
+        if (!curr) {
+          // peek ahead for another table row
+          let j = i + 1;
+          while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length && isTableRow(lines[j])) {
+            i = j;
+            continue;
+          }
+          break;
+        }
+        if (isTableRow(curr)) {
+          tableRows.push(curr);
+          i++;
+          continue;
+        }
+        break;
+      }
+
+      if (tableRows.length >= 2) {
+        const hasSep = isSeparatorRow(tableRows[1]);
+        const headers = parseCells(tableRows[0]);
+        const bodyRows = tableRows
+          .slice(hasSep ? 2 : 1)
+          .filter((r) => !isSeparatorRow(r))
+          .map(parseCells);
+
+        blocks.push(
+          <div
+            key={key++}
+            className="overflow-x-auto rounded-xl border border-border/80 bg-card my-1"
+          >
+            <table className="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr className="bg-background/70 border-b border-border/70">
+                  {headers.map((h, hIdx) => (
+                    <th
+                      key={hIdx}
+                      className={`px-3 py-2 font-bold text-muted-foreground ${
+                        hIdx === headers.length - 1 ? "text-right" : "text-left"
+                      }`}
+                    >
+                      {renderInline(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {bodyRows.map((row, rIdx) => {
+                  const isTotal = /total/i.test(row[0] ?? "");
+                  return (
+                    <tr
+                      key={rIdx}
+                      className={
+                        isTotal ? "bg-accent/50 font-extrabold" : "hover:bg-background/40"
+                      }
+                    >
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className={`px-3 py-2 ${
+                            cIdx === row.length - 1
+                              ? "text-right tabular-nums"
+                              : "text-left"
+                          } ${isTotal ? "text-foreground" : "text-foreground/90"}`}
+                        >
+                          {renderInline(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>,
+        );
+        continue;
+      }
+    }
+
+    // Callout / heads-up warning line
+    if (raw.startsWith("⚠️")) {
+      blocks.push(
+        <div
+          key={key++}
+          className="rounded-xl bg-[var(--pastel-butter)]/70 border border-amber-500/25 px-3 py-2 text-xs sm:text-sm leading-relaxed text-[#5c3d00] dark:text-amber-100"
+        >
+          {renderInline(raw)}
+        </div>,
+      );
       i++;
       continue;
     }
