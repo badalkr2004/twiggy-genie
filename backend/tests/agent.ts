@@ -133,5 +133,11 @@ await chat(
 assert.equal(llmCalledOnOffTopic, false, "must not call LLM on obvious off-topic query");
 assert.match(offTopicEvents.at(-1).text, /only help with/i);
 
+// 6. Hinglish constraint parsing ("bina peanut", "300 ke andar", "30 min mein")
+const hinglish = applyConstraints(diner, "bhai bina peanut kuch veg 300 ke andar 30 min mein bhej de");
+assert.ok(hinglish.diner.allergens.includes("peanut"));
+assert.equal(hinglish.maxTotal, 300);
+assert.equal(hinglish.maxEta, 30);
+
 console.log("agent test passed");
 process.exit(0);

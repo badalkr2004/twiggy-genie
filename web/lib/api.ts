@@ -170,6 +170,18 @@ export interface ConversationSummary {
   updatedAt: string;
 }
 
+export interface CityContext {
+  city: string;
+  mealSlot: "breakfast" | "lunch" | "snacks" | "dinner" | "late-night";
+  greeting: string;
+  tempC: number | null;
+  weatherLabel: string;
+  icon: "sun" | "cloud" | "rain" | "moon" | "coffee";
+  headline: string;
+  subline: string;
+  prompts: string[];
+}
+
 export interface ChatRestaurantCard {
   id: string;
   name: string;
