@@ -8,15 +8,20 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Cloud,
+  CloudRain,
+  Coffee,
   Flame,
   Mic,
   Minus,
+  Moon,
   Plus,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Square,
   Star,
+  Sun,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -40,6 +45,7 @@ import {
   type ChatBlock,
   type ChatMessage,
   type ChatRestaurantCard,
+  type CityContext,
   type ConversationSummary,
   type Dish,
   type OrderPreview,
@@ -183,6 +189,7 @@ export default function GeniePage() {
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cityCtx, setCityCtx] = useState<CityContext | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -228,6 +235,13 @@ export default function GeniePage() {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<CityContext>("/suggestions/context", { token })
+      .then(setCityCtx)
+      .catch(() => {});
+  }, [token, profile?.city]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -660,14 +674,52 @@ export default function GeniePage() {
                         className="h-12 w-12 object-cover scale-110"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
+                      {cityCtx && (
+                        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-card/90 border border-border/70 px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-xs">
+                          {cityCtx.icon === "rain" ? (
+                            <CloudRain className="h-3.5 w-3.5 text-sky-600" />
+                          ) : cityCtx.icon === "cloud" ? (
+                            <Cloud className="h-3.5 w-3.5 text-slate-500" />
+                          ) : cityCtx.icon === "sun" ? (
+                            <Sun className="h-3.5 w-3.5 text-amber-500" />
+                          ) : cityCtx.icon === "coffee" ? (
+                            <Coffee className="h-3.5 w-3.5 text-amber-700" />
+                          ) : (
+                            <Moon className="h-3.5 w-3.5 text-indigo-500" />
+                          )}
+                          <span className="capitalize">{cityCtx.weatherLabel}</span>
+                          <span className="text-muted-foreground">&middot;</span>
+                          <span className="text-muted-foreground capitalize">
+                            {cityCtx.mealSlot.replace("-", " ")}
+                          </span>
+                        </div>
+                      )}
                       <h2 className="text-lg font-extrabold tracking-tight">
-                        What are you craving tonight?
+                        {cityCtx?.headline ?? "What are you craving tonight?"}
                       </h2>
                       <p className="text-sm text-muted-foreground mt-1 max-w-md leading-relaxed">
-                        Tap a mood below, type what sounds good, or hit{" "}
-                        <strong className="text-foreground">Speak</strong>. I&apos;ll pick dishes that fit your rules and fill your cart.
+                        {cityCtx?.subline ?? (
+                          <>
+                            Tap a mood below, type in English or Hinglish, or hit{" "}
+                            <strong className="text-foreground">Speak</strong>.
+                          </>
+                        )}
                       </p>
+                      {cityCtx?.prompts?.length ? (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {cityCtx.prompts.map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => sendText(p)}
+                              className="rounded-full border border-border bg-card/90 px-3 py-1 text-[11px] font-semibold hover:border-primary hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
+                            >
+                              {p}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -907,20 +959,30 @@ export default function GeniePage() {
                     )}
 
                     <div className="flex flex-wrap gap-2 pt-1">
+                      {isExpired ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground opacity-50"
+                        >
+                          Preview expired
+                        </button>
+                      ) : (
+                        <Link
+                          href="/checkout"
+                          className="flex-1 inline-flex items-center justify-center rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition text-center"
+                        >
+                          Pay &amp; place order
+                        </Link>
+                      )}
                       <button
                         type="button"
                         disabled={sending || isExpired}
                         onClick={() => sendText("yes")}
-                        className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition disabled:opacity-50"
+                        className="rounded-full border border-border bg-card py-2.5 px-4 text-sm font-semibold hover:bg-secondary transition disabled:opacity-50 cursor-pointer"
                       >
-                        {isExpired ? "Preview expired" : "Yes, place order"}
+                        Quick confirm
                       </button>
-                      <Link
-                        href="/checkout"
-                        className="rounded-full border border-border bg-card py-2.5 px-4 text-sm font-semibold hover:bg-secondary transition"
-                      >
-                        Open checkout
-                      </Link>
                     </div>
                   </div>
                 );
