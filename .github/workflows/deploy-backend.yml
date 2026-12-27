@@ -49,26 +49,34 @@ jobs:
           script_stop: true
           script: |
             set -euo pipefail
-            export PATH="$HOME/.bun/bin:$PATH"
+            export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+
+            echo "Node: $(node -v) | NPM: $(npm -v)"
+            if ! command -v pm2 >/dev/null 2>&1; then
+              echo "pm2 not found, installing globally..."
+              npm install -g pm2 2>&1
+            fi
+            echo "PM2: $(pm2 -v)"
 
             cd "${VPS_APP_DIR:-$HOME/twiggy}"
-            git fetch origin main
-            git reset --hard origin/main
+            git fetch origin main 2>&1
+            git reset --hard origin/main 2>&1
 
             cd backend
-            npm install --no-audit --no-fund
-            npm run db:migrate
+            npm install --no-audit --no-fund 2>&1
+            npm run db:migrate 2>&1
 
             if pm2 describe twiggy-api >/dev/null 2>&1; then
-              pm2 restart twiggy-api --update-env
+              pm2 restart twiggy-api --update-env 2>&1
             else
-              pm2 start npm --name twiggy-api -- run start
+              pm2 start npm --name twiggy-api -- run start 2>&1
             fi
-            pm2 save
+            pm2 save 2>&1
 
             sleep 3
             if ! curl -sf http://localhost:3000/health; then
-              pm2 logs twiggy-api --lines 30 --nostream || true
+              echo "Healthcheck failed! PM2 logs:"
+              pm2 logs twiggy-api --lines 30 --nostream 2>&1 || true
               exit 1
             fi
             echo "Deploy successful!"
