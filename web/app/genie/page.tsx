@@ -959,20 +959,30 @@ export default function GeniePage() {
                     )}
 
                     <div className="flex flex-wrap gap-2 pt-1">
+                      {isExpired ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground opacity-50"
+                        >
+                          Preview expired
+                        </button>
+                      ) : (
+                        <Link
+                          href="/checkout"
+                          className="flex-1 inline-flex items-center justify-center rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition text-center"
+                        >
+                          Pay &amp; place order
+                        </Link>
+                      )}
                       <button
                         type="button"
                         disabled={sending || isExpired}
                         onClick={() => sendText("yes")}
-                        className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition disabled:opacity-50"
+                        className="rounded-full border border-border bg-card py-2.5 px-4 text-sm font-semibold hover:bg-secondary transition disabled:opacity-50 cursor-pointer"
                       >
-                        {isExpired ? "Preview expired" : "Yes, place order"}
+                        Quick confirm
                       </button>
-                      <Link
-                        href="/checkout"
-                        className="rounded-full border border-border bg-card py-2.5 px-4 text-sm font-semibold hover:bg-secondary transition"
-                      >
-                        Open checkout
-                      </Link>
                     </div>
                   </div>
                 );
