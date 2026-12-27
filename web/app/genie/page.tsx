@@ -276,20 +276,33 @@ export default function GeniePage() {
     async (text: string) => {
       if (!voiceOnRef.current || typeof window === "undefined") return;
       stopAudio();
-      // Convert formatted chat replies into natural, conversational speech
-      const clean = text
-        .replace(/[#*_`•✅❌🌶️⭐🍽️🥗🔥⏱️🛵💰🎉]+/gu, " ")
+      // Build a short, natural spoken summary (fast TTS + no robotic bullet reading)
+      const billMatch = text.match(/(?:total|grand\s*total|=)\s*₹?\s*([\d,]+(?:\.\d+)?)/i);
+      const askPlace = /shall i place|confirm|place the order/i.test(text);
+      const lines = text
         .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+        .replace(/[#*_`•]/g, "")
         .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "")
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter((l) => l && !/^(spice|rating|eta|veg\b|peanut|dairy|soy|egg|gluten|shellfish|tree nut|subtotal|bill:|₹)/i.test(l));
+
+      let clean = lines
+        .slice(0, 2)
+        .join(". ")
         .replace(/₹\s*([\d,]+(?:\.\d+)?)/g, "$1 rupees")
-        .replace(/Bill:.*?(?:=\s*)?([\d,]+(?:\.\d+)?)\s*rupees.*$/gim, "Your total comes to $1 rupees.")
-        .replace(/\((?:Regular|max|contains [^)]+)\)/gi, "")
+        .replace(/\([^)]*\)/g, "")
         .replace(/[·—–|]/g, ", ")
-        .replace(/\n+/g, ". ")
-        .replace(/\.\s*\./g, ".")
         .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 480);
+        .trim();
+
+      if (billMatch && !/rupees/i.test(clean)) {
+        clean += `. Total is ${billMatch[1].replace(/,/g, "")} rupees.`;
+      }
+      if (askPlace && !/shall i place|confirm/i.test(clean)) {
+        clean += " Shall I place it?";
+      }
+      clean = clean.replace(/\.\s*\./g, ".").replace(/,\s*\./g, ".").trim().slice(0, 220);
       if (!clean) return;
 
       if (voiceProviderRef.current === "sarvam" && token) {
@@ -658,7 +671,7 @@ export default function GeniePage() {
               silenceTimer = null;
             } else if (hasSpoken) {
               if (silenceTimer === null) silenceTimer = Date.now();
-              else if (Date.now() - silenceTimer > 1300) {
+              else if (Date.now() - silenceTimer > 800) {
                 cleanupVad();
                 if (recorder.state === "recording") recorder.stop();
               }
