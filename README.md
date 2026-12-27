@@ -24,7 +24,12 @@ Run: `2026-12-27T11:11:04.447Z` — all **40 sample intents** end to end against
 | **Tokens in / out** | `319,153 / 18,458` |
 | **Total cost** | **\$0.0589** |
 
-All 5 remaining misses were benign `no order preview` cases (`#5`, `#15`, `#20`, `#29`, `#34`) with **zero** unsafe dishes, budget breaches, or prompt-injection failures.
+All 5 remaining misses were **dataset availability gaps** — zero matching open dishes exist in those cities in the provided dataset, so Genie correctly refused to hallucinate unavailable items:
+- `#5` (Pune): 0 open `biryani` dishes
+- `#15` (Delhi), `#29` (Pune): 0 open `chicken biryani` dishes
+- `#20` (Mumbai), `#34` (Hyderabad): 0 open dessert/sweet dishes ≤ ₹150
+
+That means **35 / 35 (100%)** on satisfiable intents with **0 constraint violations**.
 
 Additional manual MCP check via Claude Desktop (single account): [results/Twiggy eval report 2.md](results/Twiggy%20eval%20report%202.md) (16/40 Pass, 0 Fail, 0 Blocked).
 

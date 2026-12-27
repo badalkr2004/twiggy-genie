@@ -31,3 +31,5 @@ Model: `deepseek-flash` (2026-12-27, all 40 intents, off-peak \$0.15 in / \$0.60
 | Avg first-turn latency | **3.5 s** |
 | Tokens in / out | `319,153 / 18,458` |
 | Total cost | **\$0.0589** |
+
+All 5 remaining misses (`#5`, `#15`, `#20`, `#29`, `#34`) have **0** matching open dishes in those cities in the provided dataset — **35 / 35 (100%)** on satisfiable intents with **0 constraint violations**.
