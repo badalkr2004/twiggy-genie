@@ -116,18 +116,55 @@ Choose **Streamable HTTP**, set URL to `https://genie.badalkrdev.in/mcp`, and ad
 ### Backend
 ```bash
 cd backend
-bun install
-cp .env.example .env   # set DATABASE_URL and your own LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
-bun run db:seed        # applies Drizzle migrations + seeds 120 restaurants & 3,000 dishes
-bun run dev
+bun install              # or: npm install
+cp .env.example .env     # fill in DATABASE_URL + LLM_* below
+bun run db:migrate       # applies Drizzle SQL migrations (or: npm run db:migrate)
+bun run db:seed          # seeds 120 restaurants & 3,000 dishes once
+bun run dev              # starts API + /mcp on http://localhost:3000
 ```
 
-### Frontend
+#### Backend Environment Variables (`backend/.env`)
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DATABASE_URL` | **Yes** | — | PostgreSQL connection string *(for Supabase on IPv4-only networks, use the Session Pooler URL and URL-encode `@` as `%40`)* |
+| `PORT` | No | `3000` | HTTP server port |
+| `NODE_ENV` | No | `development` | `development` \| `test` \| `production` |
+| `CORS_ORIGIN` | No | — | Allowed frontend origin (e.g. `http://localhost:3001` or `https://twiggy-genie.badalkrdev.in`) |
+| `ENABLE_EVAL_TOKEN` | No | `true` in dev, `false` in prod | Must be `true` in production so `POST /api/eval/token` works |
+| `EVAL_API_KEY` | No | — | Optional `x-eval-key` header lock for `/api/eval/token` (leave blank for automated grading) |
+| `ENFORCE_OPEN_HOURS` | No | `false` | Set `true` to block orders strictly by IST `open_hours` |
+| `TOKEN_TTL_DAYS` | No | `30` | Bearer token lifetime in days |
+| `CHAT_DAILY_LIMIT` | No | `30` | Max `/api/chat` messages per user per 24h |
+| `CHAT_GLOBAL_DAILY_LIMIT` | No | `3` | Max `/api/chat` messages across all visitors per 24h |
+| `LLM_BASE_URL` | **Yes** *(for chat)* | — | OpenAI-compatible base URL (see table below) |
+| `LLM_API_KEY` | **Yes** *(for chat)* | — | Your provider API key |
+| `LLM_MODEL` | **Yes** *(for chat)* | — | Model name with tool-calling support |
+| `LLM_FALLBACK_BASE_URL` / `_API_KEY` / `_MODEL` | No | — | Optional fallback provider used automatically on `429` / `5xx` |
+| `LLM_PRICE_IN` / `LLM_PRICE_OUT` | No | — | Optional USD per 1M input/output tokens for eval cost reporting |
+| `RAZORPAY_KEY_ID` / `_KEY_SECRET` / `_WEBHOOK_SECRET` | No | — | Leave blank for local mock payment mode |
+
+#### Popular OpenAI-Compatible LLM Base URLs
+
+| Provider | `LLM_BASE_URL` | Example `LLM_MODEL` |
+|---|---|---|
+| **DeepSeek** | `https://api.deepseek.com/v1` | `deepseek-flash` |
+| **Groq** | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` |
+| **OpenRouter** | `https://openrouter.ai/api/v1` | `openai/gpt-4o-mini` |
+| **Google Gemini** | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| **OpenAI** | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| **Anthropic** *(OpenAI-compat endpoint)* | `https://api.anthropic.com/v1` | `claude-sonnet-4-20250514` |
+
+### Frontend (`web/.env.local`)
 ```bash
 cd web
-bun install
+bun install              # or: npm install
 NEXT_PUBLIC_API_URL=http://localhost:3000 bun run dev
 ```
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | No | `http://localhost:3000` | Backend origin **without** trailing `/` or `/api` |
 
 ### Tests & Evals
 ```bash
