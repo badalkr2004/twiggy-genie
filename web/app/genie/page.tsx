@@ -581,7 +581,70 @@ export default function GeniePage() {
         recorder.ondataavailable = (ev) => {
           if (ev.data.size > 0) chunks.push(ev.data);
         };
+
+        // Auto-stop on pause using lightweight Web Audio silence detection (VAD)
+        let silenceTimer: number | null = null;
+        let hasSpoken = false;
+        let vadInterval: number | null = null;
+        let audioCtx: AudioContext | null = null;
+        let maxTimer: number | null = null;
+
+        const cleanupVad = () => {
+          if (vadInterval !== null) {
+            window.clearInterval(vadInterval);
+            vadInterval = null;
+          }
+          if (maxTimer !== null) {
+            window.clearTimeout(maxTimer);
+            maxTimer = null;
+          }
+          if (audioCtx) {
+            audioCtx.close().catch(() => {});
+            audioCtx = null;
+          }
+        };
+
+        try {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          audioCtx = new AudioCtx();
+          const source = audioCtx.createMediaStreamSource(stream);
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+
+          vadInterval = window.setInterval(() => {
+            if (recorder.state !== "recording") return;
+            analyser.getByteTimeDomainData(data);
+            let sumSq = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / data.length);
+            if (rms > 0.025) {
+              hasSpoken = true;
+              silenceTimer = null;
+            } else if (hasSpoken) {
+              if (silenceTimer === null) silenceTimer = Date.now();
+              else if (Date.now() - silenceTimer > 1300) {
+                cleanupVad();
+                if (recorder.state === "recording") recorder.stop();
+              }
+            }
+          }, 100);
+
+          // Safety cap: stop after 20 seconds max
+          maxTimer = window.setTimeout(() => {
+            cleanupVad();
+            if (recorder.state === "recording") recorder.stop();
+          }, 20_000);
+        } catch {
+          // If AudioContext fails, user can still tap Stop manually
+        }
+
         recorder.onstop = async () => {
+          cleanupVad();
           stream.getTracks().forEach((t) => t.stop());
           setListening(false);
           mediaRecRef.current = null;

@@ -26,6 +26,6 @@ export const env = z
     SARVAM_API_KEY: z.string().optional(),
     SARVAM_STT_MODEL: z.string().default('saaras:v3'),
     SARVAM_TTS_MODEL: z.string().default('bulbul:v3'),
-    SARVAM_TTS_SPEAKER: z.string().default('anushka'),
+    SARVAM_TTS_SPEAKER: z.string().default('priya'),
   })
   .parse(process.env);
