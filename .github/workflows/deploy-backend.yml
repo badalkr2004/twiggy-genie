@@ -62,12 +62,15 @@ jobs:
             if pm2 describe twiggy-api >/dev/null 2>&1; then
               pm2 restart twiggy-api --update-env
             else
-              pm2 start "npm run start" --name twiggy-api
+              pm2 start npm --name twiggy-api -- run start
             fi
             pm2 save
 
-            sleep 2
-            curl -sf http://localhost:3000/health
+            sleep 3
+            if ! curl -sf http://localhost:3000/health; then
+              pm2 logs twiggy-api --lines 30 --nostream || true
+              exit 1
+            fi
             echo "Deploy successful!"
         env:
           VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
