@@ -276,9 +276,18 @@ export default function GeniePage() {
     async (text: string) => {
       if (!voiceOnRef.current || typeof window === "undefined") return;
       stopAudio();
+      // Convert formatted chat replies into natural, conversational speech
       const clean = text
-        .replace(/[#*_`•]/g, "")
+        .replace(/[#*_`•✅❌🌶️⭐🍽️🥗🔥⏱️🛵💰🎉]+/gu, " ")
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
         .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "")
+        .replace(/₹\s*([\d,]+(?:\.\d+)?)/g, "$1 rupees")
+        .replace(/Bill:.*?(?:=\s*)?([\d,]+(?:\.\d+)?)\s*rupees.*$/gim, "Your total comes to $1 rupees.")
+        .replace(/\((?:Regular|max|contains [^)]+)\)/gi, "")
+        .replace(/[·—–|]/g, ", ")
+        .replace(/\n+/g, ". ")
+        .replace(/\.\s*\./g, ".")
+        .replace(/\s+/g, " ")
         .trim()
         .slice(0, 480);
       if (!clean) return;

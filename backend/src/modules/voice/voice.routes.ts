@@ -88,6 +88,7 @@ export const voiceRoutes = Router()
         target_language_code: input.languageCode,
         speaker: env.SARVAM_TTS_SPEAKER,
         model: env.SARVAM_TTS_MODEL,
+        pace: 1.05,
         enable_preprocessing: true,
       }),
       signal: AbortSignal.timeout(15_000),
