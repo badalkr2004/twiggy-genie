@@ -43,9 +43,17 @@ export const postChat: RequestHandler = async (req, res) => {
   await conversationsService.append(conv.id, 'user', lastUserMsg);
 
   res.setHeader('content-type', 'application/x-ndjson');
+  const ac = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) ac.abort();
+  };
+  req.on('close', onClose);
+  res.on('close', onClose);
+
   let lastReply = '';
   const blocks: ChatBlock[] = [];
   const emit = (event: object) => {
+    if (ac.signal.aborted || res.writableEnded) return;
     const e = event as {
       type?: string;
       text?: string;
@@ -67,15 +75,20 @@ export const postChat: RequestHandler = async (req, res) => {
   emit({ type: 'conversation', id: conv.id, title: conv.title });
 
   try {
-    await chat(res.locals.user, input, emit);
+    await chat(res.locals.user, input, emit, undefined, ac.signal);
   } catch (error) {
-    if (!(error instanceof AppError)) console.error(error);
-    emit({ type: 'reply', text: error instanceof AppError ? error.message : 'Something went wrong.' });
+    if (!ac.signal.aborted) {
+      if (!(error instanceof AppError)) console.error(error);
+      emit({ type: 'reply', text: error instanceof AppError ? error.message : 'Something went wrong.' });
+    }
+  } finally {
+    req.off('close', onClose);
+    res.off('close', onClose);
   }
   if (lastReply || blocks.length > 0) {
     await conversationsService.append(conv.id, 'assistant', lastReply, blocks);
   }
-  res.end();
+  if (!res.writableEnded) res.end();
 };
 
 export const listConversations: RequestHandler = async (_req, res) => {

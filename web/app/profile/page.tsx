@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { McpConnectCard } from "@/components/mcp-connect-card";
 import { useApp } from "@/components/app-provider";
 import {
   ALLERGENS,
@@ -357,8 +358,11 @@ export default function ProfilePage() {
             </button>
           </div>
           <p className="text-xs text-muted-foreground mb-4">
-            Copy this code to order from apps like Claude or ChatGPT.
+            Copy this code or grab a ready-made MCP config below to order from
+            your favorite AI assistant.
           </p>
+
+          {token && <McpConnectCard token={token} onNotify={toast} />}
 
           <div className="space-y-2.5 mb-4 text-sm">
             {sessions.map((s) => (

@@ -13,6 +13,7 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
+  Square,
   Star,
   Volume2,
   VolumeX,
@@ -176,7 +177,17 @@ export default function GeniePage() {
   const [listening, setListening] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const restoredRef = useRef(false);
+
+  const stopGeneration = useCallback(() => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    setSending(false);
+  }, []);
 
   const syncUrlConversation = useCallback((id: string | null) => {
     if (typeof window === "undefined") return;
@@ -256,6 +267,9 @@ export default function GeniePage() {
     const sentPending = pending;
     setPending(null);
 
+    const ac = new AbortController();
+    abortRef.current = ac;
+
     try {
       const res = await fetch(`${API_BASE}/chat`, {
         method: "POST",
@@ -263,6 +277,7 @@ export default function GeniePage() {
           "content-type": "application/json",
           authorization: `Bearer ${token}`,
         },
+        signal: ac.signal,
         body: JSON.stringify({
           conversationId: conversationId || undefined,
           messages: nextMessages.slice(-20),
@@ -276,6 +291,7 @@ export default function GeniePage() {
 
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
+      let turnRestaurantsId: string | null = null;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -290,14 +306,24 @@ export default function GeniePage() {
           } else if (ev.type === "tool") {
             setStatusText(humanToolStatus(ev.name));
           } else if (ev.type === "restaurants" && ev.restaurants?.length) {
-            setFeed((prev) => [
-              ...prev,
-              {
-                id: `${Date.now()}-r-${Math.random()}`,
-                kind: "restaurants",
-                restaurants: ev.restaurants.slice(0, 4),
-              },
-            ]);
+            const cards = ev.restaurants.slice(0, 4);
+            if (turnRestaurantsId) {
+              const targetId = turnRestaurantsId;
+              setFeed((prev) =>
+                prev.map((item) =>
+                  item.id === targetId
+                    ? { ...item, restaurants: cards }
+                    : item,
+                ),
+              );
+            } else {
+              const nextId = `${Date.now()}-r-${Math.random()}`;
+              turnRestaurantsId = nextId;
+              setFeed((prev) => [
+                ...prev,
+                { id: nextId, kind: "restaurants", restaurants: cards },
+              ]);
+            }
           } else if (ev.type === "cart" && ev.cart) {
             applyCart(ev.cart);
           } else if (ev.type === "preview" && ev.preview) {
@@ -341,6 +367,10 @@ export default function GeniePage() {
       }
       loadHistory();
     } catch (err) {
+      if ((err as Error).name === "AbortError" || ac.signal.aborted) {
+        loadHistory();
+        return;
+      }
       const msg = (err as Error).message;
       setFeed((prev) => [
         ...prev,
@@ -348,6 +378,7 @@ export default function GeniePage() {
       ]);
       toast(msg, "error");
     } finally {
+      if (abortRef.current === ac) abortRef.current = null;
       setSending(false);
       refreshCart();
     }
@@ -356,6 +387,7 @@ export default function GeniePage() {
   const selectPastChat = useCallback(
     async (id: string) => {
       if (!id || !token) return;
+      stopGeneration();
       try {
         const conv = await apiFetch<{
           id: string;
@@ -413,7 +445,7 @@ export default function GeniePage() {
         toast((err as Error).message, "error");
       }
     },
-    [token, syncUrlConversation, toast],
+    [token, syncUrlConversation, stopGeneration, toast],
   );
 
   // Restore active conversation from ?c=<id> on refresh.
@@ -440,12 +472,12 @@ export default function GeniePage() {
   }
 
   function newChat() {
+    stopGeneration();
     setConversationId(null);
     syncUrlConversation(null);
     setMessages([]);
     setFeed([]);
     setPending(null);
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
   }
 
   function toggleVoiceReply() {
@@ -934,13 +966,25 @@ export default function GeniePage() {
               placeholder="Type what you feel like eating…"
               className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
             />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
-            >
-              Send
-            </button>
+            {sending ? (
+              <button
+                type="button"
+                onClick={stopGeneration}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-5 py-2.5 text-sm font-bold text-background hover:opacity-90 active:scale-95 transition cursor-pointer"
+                aria-label="Stop generating"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
+              >
+                Send
+              </button>
+            )}
           </form>
         </section>
 
