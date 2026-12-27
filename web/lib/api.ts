@@ -170,9 +170,21 @@ export interface ConversationSummary {
   updatedAt: string;
 }
 
+export interface ChatRestaurantCard {
+  id: string;
+  name: string;
+  dishes: Dish[];
+}
+
+export type ChatBlock =
+  | { kind: "restaurants"; restaurants: ChatRestaurantCard[] }
+  | { kind: "preview"; preview: OrderPreview }
+  | { kind: "order"; order: OrderRecord };
+
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  blocks?: ChatBlock[] | null;
 }
 
 export interface AuditEvent {

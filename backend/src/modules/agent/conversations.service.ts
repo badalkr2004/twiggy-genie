@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { conversationMessages, conversations } from '../../db/schema.js';
+import { conversationMessages, conversations, type ChatBlock } from '../../db/schema.js';
 import { AppError } from '../../shared/errors.js';
 
 export const conversationsService = {
@@ -21,17 +21,27 @@ export const conversationsService = {
       .returning();
     return created;
   },
-  async append(conversationId: string, role: 'user' | 'assistant', content: string) {
-    await db.insert(conversationMessages).values({
-      id: randomUUID(),
-      conversationId,
-      role,
-      content,
-    });
-    await db
-      .update(conversations)
-      .set({ updatedAt: new Date() })
-      .where(eq(conversations.id, conversationId));
+  async append(
+    conversationId: string,
+    role: 'user' | 'assistant',
+    content: string,
+    blocks?: ChatBlock[],
+  ) {
+    const now = new Date();
+    await Promise.all([
+      db.insert(conversationMessages).values({
+        id: randomUUID(),
+        conversationId,
+        role,
+        content,
+        blocks: blocks?.length ? blocks : null,
+        createdAt: now,
+      }),
+      db
+        .update(conversations)
+        .set({ updatedAt: now })
+        .where(eq(conversations.id, conversationId)),
+    ]);
   },
   list(userId: string, limit = 25) {
     return db
@@ -42,16 +52,23 @@ export const conversationsService = {
       .limit(limit);
   },
   async get(userId: string, conversationId: string) {
-    const [conv] = await db
-      .select()
-      .from(conversations)
-      .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)));
+    const [[conv], messages] = await Promise.all([
+      db
+        .select()
+        .from(conversations)
+        .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId))),
+      db
+        .select({
+          role: conversationMessages.role,
+          content: conversationMessages.content,
+          blocks: conversationMessages.blocks,
+          createdAt: conversationMessages.createdAt,
+        })
+        .from(conversationMessages)
+        .where(eq(conversationMessages.conversationId, conversationId))
+        .orderBy(asc(conversationMessages.createdAt)),
+    ]);
     if (!conv) throw new AppError(404, 'conversation not found');
-    const messages = await db
-      .select({ role: conversationMessages.role, content: conversationMessages.content, createdAt: conversationMessages.createdAt })
-      .from(conversationMessages)
-      .where(eq(conversationMessages.conversationId, conversationId))
-      .orderBy(asc(conversationMessages.createdAt));
     return { ...conv, messages };
   },
   async remove(userId: string, conversationId: string) {

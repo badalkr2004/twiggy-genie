@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CartPanel } from "@/components/cart-panel";
+import { ChatHistoryPopover } from "@/components/chat-history-popover";
 import { RichText } from "@/components/rich-text";
 import { VegMark } from "@/components/veg-mark";
 import { useApp } from "@/components/app-provider";
@@ -28,18 +29,14 @@ import {
   assetUrl,
   formatAllergen,
   formatINR,
+  type ChatBlock,
   type ChatMessage,
+  type ChatRestaurantCard,
   type ConversationSummary,
   type Dish,
   type OrderPreview,
   type OrderRecord,
 } from "@/lib/api";
-
-interface GenieRestaurantCard {
-  id: string;
-  name: string;
-  dishes: Dish[];
-}
 
 interface PendingConfirm {
   confirmationId: string;
@@ -49,7 +46,7 @@ interface PendingConfirm {
 type FeedItem =
   | { id: string; kind: "user"; text: string }
   | { id: string; kind: "bot"; text: string }
-  | { id: string; kind: "restaurants"; restaurants: GenieRestaurantCard[] }
+  | { id: string; kind: "restaurants"; restaurants: ChatRestaurantCard[] }
   | { id: string; kind: "preview"; preview: OrderPreview }
   | { id: string; kind: "order"; order: OrderRecord };
 
@@ -179,6 +176,15 @@ export default function GeniePage() {
   const [listening, setListening] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
+  const restoredRef = useRef(false);
+
+  const syncUrlConversation = useCallback((id: string | null) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("c", id);
+    else url.searchParams.delete("c");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, []);
 
   useEffect(() => {
     if (!loading && !token) router.replace("/login");
@@ -280,6 +286,7 @@ export default function GeniePage() {
           const ev = JSON.parse(line);
           if (ev.type === "conversation") {
             setConversationId(ev.id);
+            syncUrlConversation(ev.id);
           } else if (ev.type === "tool") {
             setStatusText(humanToolStatus(ev.name));
           } else if (ev.type === "restaurants" && ev.restaurants?.length) {
@@ -346,30 +353,95 @@ export default function GeniePage() {
     }
   }
 
-  async function selectPastChat(id: string) {
+  const selectPastChat = useCallback(
+    async (id: string) => {
+      if (!id || !token) return;
+      try {
+        const conv = await apiFetch<{
+          id: string;
+          messages: ChatMessage[];
+        }>(`/conversations/${id}`, { token });
+        setConversationId(conv.id);
+        syncUrlConversation(conv.id);
+        setPending(null);
+        // Keep LLM message context text-only (no bloated JSON card payloads).
+        setMessages(
+          conv.messages.map((m) => ({ role: m.role, content: m.content })),
+        );
+        const restored: FeedItem[] = [];
+        conv.messages.forEach((m, idx) => {
+          if (m.role === "user") {
+            restored.push({
+              id: `${conv.id}-${idx}-u`,
+              kind: "user",
+              text: m.content,
+            });
+            return;
+          }
+          (m.blocks ?? []).forEach((b: ChatBlock, bIdx: number) => {
+            if (b.kind === "restaurants") {
+              restored.push({
+                id: `${conv.id}-${idx}-b${bIdx}`,
+                kind: "restaurants",
+                restaurants: b.restaurants,
+              });
+            } else if (b.kind === "preview") {
+              restored.push({
+                id: `${conv.id}-${idx}-b${bIdx}`,
+                kind: "preview",
+                preview: b.preview,
+              });
+            } else if (b.kind === "order") {
+              restored.push({
+                id: `${conv.id}-${idx}-b${bIdx}`,
+                kind: "order",
+                order: b.order,
+              });
+            }
+          });
+          if (m.content) {
+            restored.push({
+              id: `${conv.id}-${idx}-t`,
+              kind: "bot",
+              text: m.content,
+            });
+          }
+        });
+        setFeed(restored);
+      } catch (err) {
+        syncUrlConversation(null);
+        toast((err as Error).message, "error");
+      }
+    },
+    [token, syncUrlConversation, toast],
+  );
+
+  // Restore active conversation from ?c=<id> on refresh.
+  useEffect(() => {
+    if (!token || restoredRef.current) return;
+    restoredRef.current = true;
+    const paramId = new URLSearchParams(window.location.search).get("c");
+    if (paramId) selectPastChat(paramId);
+  }, [token, selectPastChat]);
+
+  async function deletePastChat(id: string) {
     if (!id || !token) return;
     try {
-      const conv = await apiFetch<{
-        id: string;
-        messages: ChatMessage[];
-      }>(`/conversations/${id}`, { token });
-      setConversationId(conv.id);
-      setPending(null);
-      setMessages(conv.messages);
-      setFeed(
-        conv.messages.map((m, idx) => ({
-          id: `${conv.id}-${idx}`,
-          kind: m.role === "user" ? "user" : "bot",
-          text: m.content,
-        })),
-      );
+      await apiFetch(`/conversations/${id}`, { method: "DELETE", token });
+      setHistory((prev) => prev.filter((c) => c.id !== id));
+      if (conversationId === id) {
+        newChat();
+      }
+      toast("Chat deleted", "success");
     } catch (err) {
       toast((err as Error).message, "error");
+      throw err;
     }
   }
 
   function newChat() {
     setConversationId(null);
+    syncUrlConversation(null);
     setMessages([]);
     setFeed([]);
     setPending(null);
@@ -438,7 +510,7 @@ export default function GeniePage() {
   const qtyOf = (dishId: string) =>
     cart.items.find((i) => i.dishId === dishId)?.qty ?? 0;
 
-  const flatDishesFromCard = (rests: GenieRestaurantCard[]) =>
+  const flatDishesFromCard = (rests: ChatRestaurantCard[]) =>
     rests.flatMap((r) =>
       (r.dishes || []).slice(0, 2).map((d) => ({ ...d, restaurantName: r.name })),
     );
@@ -484,18 +556,13 @@ export default function GeniePage() {
                 Read aloud
               </button>
 
-              <select
-                value={conversationId || ""}
-                onChange={(e) => selectPastChat(e.target.value)}
-                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold outline-none focus:border-primary max-w-[155px]"
-              >
-                <option value="">Past chats</option>
-                {history.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+              <ChatHistoryPopover
+                history={history}
+                activeId={conversationId}
+                onSelect={selectPastChat}
+                onDelete={deletePastChat}
+                onNewChat={newChat}
+              />
 
               <button
                 type="button"
@@ -699,23 +766,37 @@ export default function GeniePage() {
               if (item.kind === "preview") {
                 const p = item.preview;
                 const b = p.bill;
+                const isExpired =
+                  !p.expiresAt || new Date(p.expiresAt).getTime() <= Date.now();
                 return (
                   <div
                     key={item.id}
-                    className="animate-rise-in sm:ml-9 rounded-[22px] border border-primary/35 bg-card p-5 shadow-md space-y-3"
+                    className={`animate-rise-in sm:ml-9 rounded-[22px] border bg-card p-5 shadow-md space-y-3 ${
+                      isExpired ? "border-border opacity-85" : "border-primary/35"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold text-primary uppercase tracking-wide">
-                          Ready to order
+                          {isExpired ? "Saved preview" : "Ready to order"}
                         </p>
                         <h3 className="text-base font-extrabold">
                           {p.restaurantName || "Your order"}
                         </h3>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--safe-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--safe)]">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        Checked
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                          isExpired
+                            ? "bg-secondary text-muted-foreground"
+                            : "bg-[var(--safe-soft)] text-[var(--safe)]"
+                        }`}
+                      >
+                        {isExpired ? (
+                          <Clock className="h-3.5 w-3.5" />
+                        ) : (
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                        )}
+                        {isExpired ? "Expired" : "Checked"}
                       </span>
                     </div>
 
@@ -755,11 +836,11 @@ export default function GeniePage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         type="button"
-                        disabled={sending}
+                        disabled={sending || isExpired}
                         onClick={() => sendText("yes")}
                         className="flex-1 rounded-full bg-primary py-2.5 px-4 text-sm font-bold text-primary-foreground hover:opacity-95 active:scale-[0.98] transition disabled:opacity-50"
                       >
-                        Yes, place order
+                        {isExpired ? "Preview expired" : "Yes, place order"}
                       </button>
                       <Link
                         href="/checkout"

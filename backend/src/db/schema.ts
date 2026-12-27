@@ -157,20 +157,57 @@ export const payments = pgTable("payments", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const conversations = pgTable("conversations", {
-  id: id(),
-  userId: userId(),
-  title: text("title").notNull(),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export interface StoredRestaurantCard {
+  id: string;
+  name: string;
+  dishes: {
+    id: string;
+    restaurantId: string;
+    restaurantName?: string;
+    name: string;
+    imageUrl?: string | null;
+    vegType: "veg" | "egg" | "nonveg";
+    jainFriendly: boolean;
+    spiceLevel: number;
+    price: number;
+    rating: number;
+    etaMinutes?: number;
+  }[];
+}
 
-export const conversationMessages = pgTable("conversation_messages", {
-  id: id(),
-  conversationId: text("conversation_id")
-    .notNull()
-    .references(() => conversations.id, { onDelete: "cascade" }),
-  role: text("role", { enum: ["user", "assistant"] }).notNull(),
-  content: text("content").notNull(),
-  createdAt: createdAt(),
-});
+export type ChatBlock =
+  | { kind: "restaurants"; restaurants: StoredRestaurantCard[] }
+  | { kind: "preview"; preview: Record<string, unknown> }
+  | { kind: "order"; order: Record<string, unknown> };
+
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: id(),
+    userId: userId(),
+    title: text("title").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("conversations_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const conversationMessages = pgTable(
+  "conversation_messages",
+  {
+    id: id(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    content: text("content").notNull(),
+    blocks: jsonb("blocks").$type<ChatBlock[]>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("conversation_messages_conv_created_idx").on(
+      t.conversationId,
+      t.createdAt,
+    ),
+  ],
+);
