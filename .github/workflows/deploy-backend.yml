@@ -46,7 +46,6 @@ jobs:
           password: ${{ secrets.VPS_PASSWORD }}
           port: ${{ secrets.VPS_PORT || 22 }}
           envs: VPS_APP_DIR
-          script_stop: true
           script: |
             set -euo pipefail
             export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
@@ -66,11 +65,8 @@ jobs:
             npm install --no-audit --no-fund 2>&1
             npm run db:migrate 2>&1
 
-            if pm2 describe twiggy-api >/dev/null 2>&1; then
-              pm2 restart twiggy-api --update-env 2>&1
-            else
-              pm2 start npm --name twiggy-api -- run start 2>&1
-            fi
+            echo "Starting/restarting twiggy-api with PM2..."
+            pm2 restart twiggy-api --update-env 2>&1 || pm2 start npm --name twiggy-api -- run start 2>&1
             pm2 save 2>&1
 
             sleep 3
