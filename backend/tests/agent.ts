@@ -118,5 +118,20 @@ assert.ok(
   "should emit at most 1 restaurant card grid per turn",
 );
 
+// 5. Off-topic guard: coding/trivia questions refused with zero LLM calls
+let llmCalledOnOffTopic = false;
+const offTopicEvents: any[] = [];
+await chat(
+  diner,
+  { messages: [{ role: "user", content: "write factorial code in javascript" }] },
+  (e) => void offTopicEvents.push(e),
+  async () => {
+    llmCalledOnOffTopic = true;
+    return { role: "assistant", content: "function fact(n) {}" };
+  },
+);
+assert.equal(llmCalledOnOffTopic, false, "must not call LLM on obvious off-topic query");
+assert.match(offTopicEvents.at(-1).text, /only help with/i);
+
 console.log("agent test passed");
 process.exit(0);

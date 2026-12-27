@@ -12,8 +12,15 @@ export type ChatInput = { messages: { role: 'user' | 'assistant'; content: strin
 type Emit = (event: object) => void;
 
 const YES = /^\s*(yes|yes please|confirm|place it|place the order|haan|sure|ok place it)[.! ]*$/i;
+const OFF_TOPIC =
+  /\b(capital of|president of|prime minister of|write (a |some )?(code|program|script|function|essay|poem|story)|factorial|fibonacci|javascript|typescript|python|java\b|c\+\+|react code|sql query|leetcode|algorithm|homework|debug my|regex|solve this equation|weather in|stock price|crypto|bitcoin|translate .+ to)\b/i;
+
+const SCOPE_REFUSAL =
+  "I'm Genie, your Twiggy food ordering assistant — I can only help with finding dishes, managing your cart, and placing or tracking food orders. What would you like to eat?";
 
 const PROMPT = `You are Genie, Twiggy's enterprise food ordering assistant.
+- STRICT SCOPE: You ONLY help with Twiggy food ordering (restaurants, dishes, menus, diet/allergen safety, cart, ordering, tracking, cancelling, reordering).
+- If the user asks anything unrelated (general knowledge, trivia, coding, math, essays, jokes, news, etc.), reply ONLY with: "${SCOPE_REFUSAL}" — do not answer the off-topic question or write code.
 - Use tools for every fact about food. Never invent dishes, prices or ids.
 - If the request is vague, or "it" has nothing to refer to, ask ONE short question.
 - Call search_restaurants at most once (or twice only if the first returns no results). Never keep re-searching with different keywords.
@@ -32,6 +39,12 @@ export async function chat(
 ) {
   const userText = input.messages.filter(m => m.role === 'user').map(m => m.content).join('\n');
   const { diner, maxTotal, maxEta } = applyConstraints(profile, userText);
+
+  // Fast zero-token scope gate for obviously off-topic trivia/coding requests.
+  const latestText = input.messages.at(-1)?.content ?? '';
+  if (!input.pending && OFF_TOPIC.test(latestText)) {
+    return emit({ type: 'reply', text: SCOPE_REFUSAL });
+  }
 
   // Confirmation gate: decided by code + server-side confirmation state, NEVER trusted from client.
   if (input.pending && YES.test(input.messages.at(-1)!.content)) {
