@@ -25,23 +25,23 @@ See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) for the full architecture
 
 Full automated report: [backend/evals/RESULTS.md](backend/evals/RESULTS.md)  
 Model: `deepseek-flash` (DeepSeek V4.1-Flash off-peak: \$0.15 in / \$0.60 out per 1M tokens)  
-Run: `2026-12-27T11:11:04.447Z` — all **40 sample intents** end to end against in-memory PGlite.
+Run: `2026-12-27T17:52:18.903Z` — all **40 sample intents** end to end against in-memory PGlite.
 
 | Metric | Value |
 |---|---|
-| **Task success** | **35 / 40 (87.5%)** |
+| **Task success** | **34 / 40 (85.0%)** |
 | **Constraint violations** | **0** |
-| **Avg tool calls** | **2.5** |
-| **Avg first-turn latency** | **3.5 s** |
-| **Tokens in / out** | `319,153 / 18,458` |
-| **Total cost** | **\$0.0589** |
+| **Avg tool calls** | **2.4** |
+| **Avg first-turn latency** | **3.4 s** |
+| **Tokens in / out** | `335,881 / 19,403` |
+| **Total cost** | **\$0.0620** |
 
-All 5 remaining misses were **dataset availability gaps** — zero matching open dishes exist in those cities in the provided dataset, so Genie correctly refused to hallucinate unavailable items:
+5 of the 6 misses are **dataset availability gaps** — zero matching open dishes exist in those cities in the provided dataset, so Genie correctly refused to hallucinate unavailable items:
 - `#5` (Pune): 0 open `biryani` dishes
 - `#15` (Delhi), `#29` (Pune): 0 open `chicken biryani` dishes
 - `#20` (Mumbai), `#34` (Hyderabad): 0 open dessert/sweet dishes ≤ ₹150
 
-That means **35 / 35 (100%)** on satisfiable intents with **0 constraint violations**.
+And `#35` was a single benign `no order preview` miss (zero violations). That means **34 / 35 (97.1%)** on satisfiable intents with **0 constraint violations**.
 
 ---
 

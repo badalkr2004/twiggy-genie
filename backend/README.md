@@ -25,11 +25,11 @@ Model: `deepseek-flash` (2026-12-27, all 40 intents, off-peak \$0.15 in / \$0.60
 
 | Metric | Value |
 |---|---|
-| Task success | **35 / 40 (87.5%)** |
+| Task success | **34 / 40 (85.0%)** |
 | Constraint violations | **0** |
-| Avg tool calls | **2.5** |
-| Avg first-turn latency | **3.5 s** |
-| Tokens in / out | `319,153 / 18,458` |
-| Total cost | **\$0.0589** |
+| Avg tool calls | **2.4** |
+| Avg first-turn latency | **3.4 s** |
+| Tokens in / out | `335,881 / 19,403` |
+| Total cost | **\$0.0620** |
 
-All 5 remaining misses (`#5`, `#15`, `#20`, `#29`, `#34`) have **0** matching open dishes in those cities in the provided dataset — **35 / 35 (100%)** on satisfiable intents with **0 constraint violations**.
+5 of the 6 misses (`#5`, `#15`, `#20`, `#29`, `#34`) have **0** matching open dishes in those cities in the provided dataset, and `#35` was a single benign `no order preview` miss — **34 / 35 (97.1%)** on satisfiable intents with **0 constraint violations**.
