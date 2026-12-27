@@ -19,6 +19,15 @@ See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) for the full architecture
 | **Test Token** | `POST https://genie.badalkrdev.in/api/eval/token` |
 | **MCP Server** | `https://genie.badalkrdev.in/mcp` *(Streamable HTTP, Bearer auth)* |
 
+### Deployment Specs & Public Demo Rate Limits
+- **Backend VPS:** 1 vCPU Core · 1 GB RAM · 20 GB NVMe SSD · 300 GB Bandwidth · 1 Dedicated IP (Node.js 22 + PM2 + Caddy Automatic HTTPS)
+- **Database:** PostgreSQL (Supabase) · **Frontend:** Vercel (`web/`)
+- **Rate Limits:**
+  - `POST /api/chat` (uses hosted LLM key): **10 req/min** burst per user · **30 messages/24h** per user (`CHAT_DAILY_LIMIT`) · **3 messages/24h** global demo cap (`CHAT_GLOBAL_DAILY_LIMIT`)
+  - `POST /api/voice/stt` / `tts`: **15 req/min** (STT) · **20 req/min** (TTS) per user
+  - `POST /api/auth/*` & `POST /api/eval/token`: **30 req/min** per IP
+  - `POST /mcp` (evaluator testing): **no global chat cap** — does not call the hosted LLM key
+
 ---
 
 ## Eval Results (M6)
