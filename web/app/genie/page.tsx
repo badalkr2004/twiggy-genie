@@ -196,6 +196,8 @@ export default function GeniePage() {
   const recRef = useRef<any>(null);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceOnRef = useRef(false);
+  const voiceProviderRef = useRef<"sarvam" | "browser">("browser");
   const abortRef = useRef<AbortController | null>(null);
   const restoredRef = useRef(false);
 
@@ -229,7 +231,9 @@ export default function GeniePage() {
   }, [loading, token, router]);
 
   useEffect(() => {
-    setVoiceOn(localStorage.getItem("twiggy_voice") === "1");
+    const saved = localStorage.getItem("twiggy_voice") === "1";
+    voiceOnRef.current = saved;
+    setVoiceOn(saved);
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -254,8 +258,14 @@ export default function GeniePage() {
       .then(setCityCtx)
       .catch(() => {});
     apiFetch<{ enabled: boolean; provider: "sarvam" | "browser" }>("/voice/config", { token })
-      .then((cfg) => setVoiceProvider(cfg.provider))
-      .catch(() => setVoiceProvider("browser"));
+      .then((cfg) => {
+        voiceProviderRef.current = cfg.provider;
+        setVoiceProvider(cfg.provider);
+      })
+      .catch(() => {
+        voiceProviderRef.current = "browser";
+        setVoiceProvider("browser");
+      });
   }, [token, profile?.city]);
 
   useEffect(() => {
@@ -264,7 +274,7 @@ export default function GeniePage() {
 
   const speak = useCallback(
     async (text: string) => {
-      if (!voiceOn || typeof window === "undefined") return;
+      if (!voiceOnRef.current || typeof window === "undefined") return;
       stopAudio();
       const clean = text
         .replace(/[#*_`•]/g, "")
@@ -273,7 +283,7 @@ export default function GeniePage() {
         .slice(0, 480);
       if (!clean) return;
 
-      if (voiceProvider === "sarvam" && token) {
+      if (voiceProviderRef.current === "sarvam" && token) {
         try {
           const { audioBase64, contentType } = await apiFetch<{
             audioBase64: string;
@@ -290,8 +300,8 @@ export default function GeniePage() {
           };
           await audio.play();
           return;
-        } catch {
-          // Graceful fallback to browser TTS if Sarvam call fails
+        } catch (err) {
+          console.warn("Sarvam TTS playback/fetch failed, falling back to browser TTS:", err);
         }
       }
 
@@ -306,7 +316,7 @@ export default function GeniePage() {
       if (preferred) utter.voice = preferred;
       window.speechSynthesis.speak(utter);
     },
-    [voiceOn, voiceProvider, token, stopAudio],
+    [token, stopAudio],
   );
 
   async function sendText(rawText: string) {
@@ -545,6 +555,7 @@ export default function GeniePage() {
   function toggleVoiceReply() {
     setVoiceOn((prev) => {
       const next = !prev;
+      voiceOnRef.current = next;
       localStorage.setItem("twiggy_voice", next ? "1" : "0");
       if (!next) stopAudio();
       return next;
@@ -561,7 +572,8 @@ export default function GeniePage() {
         return;
       }
       stopAudio();
-      if (!voiceOn) {
+      if (!voiceOnRef.current) {
+        voiceOnRef.current = true;
         setVoiceOn(true);
         localStorage.setItem("twiggy_voice", "1");
       }
