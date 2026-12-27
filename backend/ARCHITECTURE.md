@@ -85,6 +85,34 @@ Running `bun run db:seed` runs all migrations automatically before idempotently 
 - `bun run test` — runs `smoke.ts`, `mcp.ts`, `agent.ts`, and `enterprise.ts` against in-memory PGlite
 - GitHub Actions workflow in `.github/workflows/ci.yml` runs install, typecheck, and tests on every push and PR.
 
+## Scaling Roadmap (Prototype → Production)
+
+1. **Multi-instance API & State**
+   - Move in-memory rate limiting (`rate-limit.ts`), weather cache (`context.ts`), and SSE order streams (`/api/orders/:id/stream`) to **Redis** (sliding-window rate limits + Pub/Sub fan-out).
+   - Run stateless API replicas behind a load balancer (`/mcp` is already stateless per request, so it scales horizontally out of the box).
+
+2. **Database & Search Performance**
+   - Add connection pooling (PgBouncer / managed pooler) and read replicas for high-traffic menu/catalog reads.
+   - Replace SQL `ILIKE` search with **PostgreSQL `pg_trgm` / Full-Text Search** or **Typesense / Meilisearch** for fuzzy typos, Hinglish transliteration, and **PostGIS** geo-radius ETA filtering.
+
+3. **Security & Observability**
+   - Enforce explicit RBAC (`role: "user" | "ops_admin"`) middleware on `/api/admin/*`.
+   - Keep `/api/eval/token` disabled in public production (or gated behind `EVAL_API_KEY`).
+   - Use a secret manager + structured OpenTelemetry tracing (per-tool latency, token spend, guardrail block rates).
+
+4. **System-1 / System-2 Agent Architecture & Better Models**
+   - **System-1 fast triage (<50ms):** Replace the zero-token off-topic regex with a tiny, fast System-1 thinking/classifier model (e.g. a small intent/safety router like Jev, DistilBERT/DeBERTa, or Llama-Guard) to classify requests into *on-topic / off-topic / prompt-injection / simple / complex* before waking up the main LLM.
+   - **System-2 model routing:** Send simple searches & cart edits to a fast, low-cost model (`deepseek-flash`, `gemini-2.5-flash`); escalate only complex multi-constraint or ambiguous turns to a stronger reasoning model (`deepseek-v4-pro`, `claude-sonnet`, `gpt-5`).
+   - **Preference memory & personalization:** Add past-order summaries / preference embeddings (*"your usual from Meghana's?"*) while keeping deterministic code guardrails as the final authority.
+   - **Continuous evals in CI:** Run the 40-intent eval suite on every prompt/model change to catch accuracy or cost regressions automatically.
+
+5. **Real-Time Voice Agent Upgrade**
+   - **Current prototype:** Tap-to-talk `MediaRecorder` → Sarvam Saaras STT → `/api/chat` → Sarvam Bulbul TTS (great for push-to-talk, zero extra infrastructure).
+   - **Production upgrade:** Move to **LiveKit Agents** (WebRTC) or **Gemini Live / OpenAI Realtime API** for true full-duplex streaming voice:
+     - **Neural VAD + barge-in:** Users can interrupt naturally mid-sentence without waiting for playback to finish.
+     - **Streaming STT → LLM → TTS:** Indic/Hinglish-tuned streaming pipelines (e.g. Sarvam Saaras + Bulbul WebSocket, Cartesia Sonic, or ElevenLabs Flash) cut end-to-end voice latency to sub-second.
+     - **Zero guardrail duplication:** The voice agent connects straight to the existing `/mcp` server, so all diet, allergen, and confirmation rules remain enforced identically across voice, chat, and external AI clients.
+
 ## Known Limits
 
 - Rate limiting is in-memory (swap backing store for Redis for multi-instance deployments).
