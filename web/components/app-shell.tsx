@@ -50,8 +50,8 @@ export function AppShell({
     <div
       className={
         orangeFrame
-          ? "min-h-[calc(100vh-24px)] rounded-[28px] bg-background px-4 sm:px-7 py-4 sm:py-5 pb-24 md:pb-8"
-          : "min-h-screen bg-background pb-24 md:pb-10"
+          ? "min-h-[calc(100vh-24px)] rounded-[28px] bg-background px-3.5 sm:px-7 py-4 sm:py-5 pb-24 md:pb-8 overflow-x-hidden"
+          : "min-h-screen bg-background pb-24 md:pb-10 overflow-x-hidden"
       }
     >
       <div className="mx-auto max-w-[1280px] px-1 sm:px-3">
@@ -151,10 +151,30 @@ export function AppShell({
         <main>{children}</main>
       </div>
 
+      {/* Floating Ask Genie trigger button (hidden on /genie) */}
+      {!pathname.startsWith("/genie") && (
+        <Link
+          href="/genie"
+          aria-label="Ask Genie"
+          className="group fixed right-4 bottom-20 md:right-6 md:bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-primary p-2 md:pl-2 md:pr-4 text-primary-foreground shadow-xl ring-4 ring-primary/20 transition-all hover:-translate-y-0.5 hover:shadow-2xl active:scale-95"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white overflow-hidden shadow-sm">
+            <img
+              src="/twiggy-gennie-icon.svg"
+              alt="Genie"
+              className="h-10 w-10 object-cover scale-110 transition-transform duration-300 group-hover:scale-125"
+            />
+          </span>
+          <span className="hidden md:inline text-sm font-extrabold whitespace-nowrap">
+            Ask Genie
+          </span>
+        </Link>
+      )}
+
       {/* Mobile bottom navigation (matching screens/mobile/) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-3 left-3 right-3 z-40 flex md:hidden items-center justify-around rounded-full border border-border bg-card/95 backdrop-blur-md px-2 py-2 shadow-xl"
+        className="fixed bottom-3 left-3 right-3 z-40 flex md:hidden items-center justify-around gap-1 rounded-full border border-border bg-card/95 backdrop-blur-md px-1.5 py-1.5 shadow-xl"
       >
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active =
@@ -163,24 +183,25 @@ export function AppShell({
             <Link
               key={href}
               href={href}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all ${
                 active
                   ? "bg-foreground text-background"
                   : "text-muted-foreground"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              {label}
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{label}</span>
             </Link>
           );
         })}
         <Link
           href="/checkout"
-          className="relative flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-muted-foreground"
+          aria-label="View cart"
+          className="relative flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-muted-foreground shrink-0"
         >
           <ShoppingCart className="h-4 w-4" />
           {itemCount > 0 && (
-            <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+            <span className="ml-0.5 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground tabular-nums">
               {itemCount}
             </span>
           )}

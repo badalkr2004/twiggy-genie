@@ -551,7 +551,7 @@ export default function GeniePage() {
     <AppShell>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(310px,0.8fr)] gap-5 items-start">
         {/* Left: Experiential Ordering Concierge */}
-        <section className="soft-card p-5 sm:p-6 flex flex-col min-h-[620px] lg:h-[calc(100vh-176px)]">
+        <section className="soft-card p-4 sm:p-6 flex flex-col min-h-[calc(100dvh-210px)] lg:h-[calc(100vh-176px)] min-w-0 overflow-hidden">
           {/* Header */}
           <div className="pb-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -946,41 +946,44 @@ export default function GeniePage() {
               e.preventDefault();
               sendText(input);
             }}
-            className="flex items-center gap-2 pt-1"
+            className="flex w-full min-w-0 items-center gap-2 pt-1"
           >
             <button
               type="button"
               onClick={toggleSpeak}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold transition shadow-sm ${
+              aria-label={listening ? "Stop voice input" : "Speak"}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer ${
                 listening
                   ? "bg-red-600 text-white mic-listening"
                   : "bg-sunny text-[#1b120b] hover:brightness-95"
               }`}
             >
-              <Mic className="h-4 w-4" />
-              <span>{listening ? "Stop" : "Speak"}</span>
+              <Mic className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">
+                {listening ? "Stop" : "Speak"}
+              </span>
             </button>
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type what you feel like eating…"
-              className="flex-1 rounded-full border border-border bg-card px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+              className="min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 sm:px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
             />
             {sending ? (
               <button
                 type="button"
                 onClick={stopGeneration}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-5 py-2.5 text-sm font-bold text-background hover:opacity-90 active:scale-95 transition cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 sm:px-5 py-2.5 text-sm font-bold text-background hover:opacity-90 active:scale-95 transition cursor-pointer"
                 aria-label="Stop generating"
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                <span>Stop</span>
+                <Square className="h-3.5 w-3.5 fill-current shrink-0" />
+                <span className="hidden sm:inline">Stop</span>
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
+                className="shrink-0 rounded-full bg-primary px-4 sm:px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
               >
                 Send
               </button>

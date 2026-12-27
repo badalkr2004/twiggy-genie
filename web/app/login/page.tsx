@@ -124,14 +124,31 @@ function LoginFormInner() {
       </div>
 
       {/* Right clean form card */}
-      <div className="flex items-center justify-center p-5 sm:p-10">
-        <div className="w-full max-w-[460px] soft-card p-7 sm:p-8">
+      <div className="flex flex-col items-center justify-center p-4 sm:p-10">
+        {/* Compact mobile brand header */}
+        <div className="mb-5 flex lg:hidden flex-col items-center text-center">
+          <img
+            src="/twiggy-genie-light.svg"
+            alt="Twiggy Genie"
+            className="h-8 w-auto object-contain dark:hidden"
+          />
+          <img
+            src="/twiggy-genie-dark.svg"
+            alt="Twiggy Genie"
+            className="hidden h-8 w-auto object-contain dark:block"
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Good food that fits how you eat
+          </p>
+        </div>
+
+        <div className="w-full max-w-[460px] soft-card p-5 sm:p-8">
           {/* Underline tabs */}
-          <div className="flex items-center gap-6 border-b border-border mb-6">
+          <div className="flex items-center gap-6 border-b border-border mb-5 sm:mb-6">
             <button
               type="button"
               onClick={() => setMode("signup")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors ${
+              className={`pb-3 text-sm font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 mode === "signup"
                   ? "border-primary text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -142,7 +159,7 @@ function LoginFormInner() {
             <button
               type="button"
               onClick={() => setMode("login")}
-              className={`pb-3 text-sm font-bold border-b-2 transition-colors ${
+              className={`pb-3 text-sm font-bold border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 mode === "login"
                   ? "border-primary text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -189,13 +206,13 @@ function LoginFormInner() {
                   <label className="text-xs font-semibold text-foreground block mb-2">
                     Diet
                   </label>
-                  <div className="flex flex-wrap gap-5 border-b border-border/70">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-border/70 pb-1">
                     {DIETS.map((d) => (
                       <button
                         key={d.value}
                         type="button"
                         onClick={() => setDiet(d.value)}
-                        className={`pb-2 text-sm font-semibold border-b-2 transition-colors ${
+                        className={`pb-1.5 text-sm font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                           diet === d.value
                             ? "border-primary text-foreground"
                             : "border-transparent text-muted-foreground hover:text-foreground"
@@ -207,7 +224,7 @@ function LoginFormInner() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-foreground block mb-1.5">
                       City
@@ -257,7 +274,7 @@ function LoginFormInner() {
                   <label className="text-xs font-semibold text-foreground block mb-2">
                     Anything you can&apos;t eat?
                   </label>
-                  <div className="flex flex-wrap gap-4 border-b border-border/70">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-border/70 pb-1">
                     {ALLERGENS.map((a) => {
                       const active = allergens.has(a);
                       return (
@@ -265,7 +282,7 @@ function LoginFormInner() {
                           key={a}
                           type="button"
                           onClick={() => toggleAllergen(a)}
-                          className={`pb-2 text-sm capitalize font-semibold border-b-2 transition-colors ${
+                          className={`pb-1.5 text-sm capitalize font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                             active
                               ? "border-primary text-foreground"
                               : "border-transparent text-muted-foreground hover:text-foreground"
