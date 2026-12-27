@@ -11,7 +11,7 @@ export const env = z
     ENFORCE_OPEN_HOURS: z.string().optional(),
     TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     CHAT_DAILY_LIMIT: z.coerce.number().int().positive().default(30),
-    CHAT_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().default(200),
+    CHAT_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().default(3),
     LLM_BASE_URL: z.string().optional(),
     LLM_API_KEY: z.string().optional(),
     LLM_MODEL: z.string().optional(),
