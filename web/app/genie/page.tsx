@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -12,17 +13,23 @@ import {
   Minus,
   Plus,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Square,
   Star,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
 import { CartPanel } from "@/components/cart-panel";
 import { ChatHistoryPopover } from "@/components/chat-history-popover";
 import { RichText } from "@/components/rich-text";
 import { VegMark } from "@/components/veg-mark";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useApp } from "@/components/app-provider";
 import {
   API_BASE,
@@ -175,6 +182,7 @@ export default function GeniePage() {
   const [statusText, setStatusText] = useState("Finding the best picks for you…");
   const [voiceOn, setVoiceOn] = useState(false);
   const [listening, setListening] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -547,69 +555,102 @@ export default function GeniePage() {
       (r.dishes || []).slice(0, 2).map((d) => ({ ...d, restaurantName: r.name })),
     );
 
+  const itemCount = cart.items.reduce((sum, i) => sum + i.qty, 0);
+
   return (
-    <AppShell>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(310px,0.8fr)] gap-5 items-start">
-        {/* Left: Experiential Ordering Concierge */}
-        <section className="soft-card p-4 sm:p-6 flex flex-col min-h-[calc(100dvh-210px)] lg:h-[calc(100vh-176px)] min-w-0 overflow-hidden">
-          {/* Header */}
-          <div className="pb-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2">
-                <span>Ask Genie</span>
-                <span className="inline-flex h-6 items-center rounded-full bg-accent px-2.5 text-[11px] font-bold text-accent-foreground">
-                  Your ordering buddy
-                </span>
+    <div className="h-[100dvh] flex flex-col overflow-hidden bg-background">
+      {/* Slim pinned top bar */}
+      <header className="shrink-0 border-b border-border/70 bg-card/95 backdrop-blur-md z-30">
+        <div className="mx-auto max-w-[1280px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <Link
+              href="/"
+              aria-label="Back to Home"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background hover:bg-secondary transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-sm">
+              <img
+                src="/twiggy-gennie-icon.svg"
+                alt="Genie"
+                className="h-9 w-9 object-cover scale-110"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
+                Ask Genie
               </h1>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Filtered to {profile.diet}
+              <p className="hidden sm:block text-[11px] text-muted-foreground truncate">
+                {profile.diet}
                 {profile.allergens.length
                   ? `, no ${profile.allergens.map(formatAllergen).join(", ")}`
                   : ""}{" "}
-                in {profile.city}
+                &middot; {profile.city}
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleVoiceReply}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  voiceOn
-                    ? "border-primary bg-accent text-accent-foreground"
-                    : "border-border bg-card hover:bg-secondary"
-                }`}
-              >
-                {voiceOn ? (
-                  <Volume2 className="h-3.5 w-3.5" />
-                ) : (
-                  <VolumeX className="h-3.5 w-3.5" />
-                )}
-                Read aloud
-              </button>
-
-              <ChatHistoryPopover
-                history={history}
-                activeId={conversationId}
-                onSelect={selectPastChat}
-                onDelete={deletePastChat}
-                onNewChat={newChat}
-              />
-
-              <button
-                type="button"
-                onClick={newChat}
-                className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary transition-colors"
-              >
-                New
-              </button>
             </div>
           </div>
 
-          {/* Scrollable Experiential Feed */}
-          <div className="flex-1 overflow-y-auto py-4 space-y-5 pr-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleVoiceReply}
+              aria-label={voiceOn ? "Turn off read aloud" : "Turn on read aloud"}
+              className={`inline-flex items-center gap-1.5 rounded-full border p-2 sm:px-3 sm:py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                voiceOn
+                  ? "border-primary bg-accent text-accent-foreground"
+                  : "border-border bg-card hover:bg-secondary"
+              }`}
+            >
+              {voiceOn ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden md:inline">Read aloud</span>
+            </button>
+
+            <ChatHistoryPopover
+              history={history}
+              activeId={conversationId}
+              onSelect={selectPastChat}
+              onDelete={deletePastChat}
+              onNewChat={newChat}
+            />
+
+            <button
+              type="button"
+              onClick={newChat}
+              className="hidden sm:inline-flex rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer"
+            >
+              New
+            </button>
+
+            {/* Mobile / Tablet cart drawer trigger */}
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label="Open cart"
+              className="relative flex lg:hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card hover:bg-secondary transition-colors cursor-pointer"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {itemCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
+                  {itemCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main full-height workspace: ONE scroll area for chat + independent cart sidebar on desktop */}
+      <div className="flex-1 min-h-0 flex mx-auto w-full max-w-[1280px] overflow-hidden">
+        <section className="flex-1 min-w-0 min-h-0 flex flex-col">
+          {/* Single scrollable message feed */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5">
             {feed.length === 0 && (
-              <div className="animate-rise-in space-y-5 py-2">
+              <div className="animate-rise-in space-y-5 py-2 max-w-3xl mx-auto">
                 <div className="rounded-[24px] bg-gradient-to-br from-accent/80 via-background to-[var(--pastel-butter)]/50 border border-border p-5 sm:p-6">
                   <div className="flex items-start gap-4">
                     <div className="h-12 w-12 shrink-0 rounded-2xl overflow-hidden shadow-md animate-float flex items-center justify-center">
@@ -924,76 +965,98 @@ export default function GeniePage() {
             <div ref={endRef} />
           </div>
 
-          {/* Quick suggestion chips */}
-          {feed.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-3 border-t border-border/60 mb-3">
-              {QUICK_CHIPS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => sendText(p)}
-                  className="text-xs font-semibold rounded-full border border-border bg-background/70 hover:border-primary hover:bg-accent hover:text-accent-foreground px-3 py-1 transition-colors"
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Pinned bottom composer dock */}
+          <div className="shrink-0 border-t border-border/70 bg-background/95 backdrop-blur-md px-3 sm:px-6 py-2.5 sm:py-3 space-y-2">
+            {/* Quick suggestion chips (horizontal scroll on mobile, no pile-up) */}
+            {feed.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar">
+                {QUICK_CHIPS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => sendText(p)}
+                    className="shrink-0 text-xs font-semibold rounded-full border border-border bg-card hover:border-primary hover:bg-accent hover:text-accent-foreground px-3 py-1 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          {/* Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendText(input);
-            }}
-            className="flex w-full min-w-0 items-center gap-2 pt-1"
-          >
-            <button
-              type="button"
-              onClick={toggleSpeak}
-              aria-label={listening ? "Stop voice input" : "Speak"}
-              className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer ${
-                listening
-                  ? "bg-red-600 text-white mic-listening"
-                  : "bg-sunny text-[#1b120b] hover:brightness-95"
-              }`}
+            {/* Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendText(input);
+              }}
+              className="flex w-full min-w-0 items-center gap-2"
             >
-              <Mic className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">
-                {listening ? "Stop" : "Speak"}
-              </span>
-            </button>
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type what you feel like eating…"
-              className="min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 sm:px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
-            />
-            {sending ? (
               <button
                 type="button"
-                onClick={stopGeneration}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 sm:px-5 py-2.5 text-sm font-bold text-background hover:opacity-90 active:scale-95 transition cursor-pointer"
-                aria-label="Stop generating"
+                onClick={toggleSpeak}
+                aria-label={listening ? "Stop voice input" : "Speak"}
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer ${
+                  listening
+                    ? "bg-red-600 text-white mic-listening"
+                    : "bg-sunny text-[#1b120b] hover:brightness-95"
+                }`}
               >
-                <Square className="h-3.5 w-3.5 fill-current shrink-0" />
-                <span className="hidden sm:inline">Stop</span>
+                <Mic className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">
+                  {listening ? "Stop" : "Speak"}
+                </span>
               </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                className="shrink-0 rounded-full bg-primary px-4 sm:px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
-              >
-                Send
-              </button>
-            )}
-          </form>
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Type what you feel like eating…"
+                className="min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 sm:px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+              />
+              {sending ? (
+                <button
+                  type="button"
+                  onClick={stopGeneration}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3.5 sm:px-5 py-2.5 text-sm font-bold text-background hover:opacity-90 active:scale-95 transition cursor-pointer"
+                  aria-label="Stop generating"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current shrink-0" />
+                  <span className="hidden sm:inline">Stop</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  className="shrink-0 rounded-full bg-primary px-4 sm:px-5 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 active:scale-95 transition disabled:opacity-50"
+                >
+                  Send
+                </button>
+              )}
+            </form>
+          </div>
         </section>
 
-        {/* Right: Sticky live cart */}
-        <CartPanel ctaLabel="Review order" ctaHref="/checkout" />
+        {/* Right: Independent desktop cart column */}
+        <div className="hidden lg:block w-[340px] xl:w-[370px] shrink-0 border-l border-border/70 bg-background/60 overflow-y-auto p-4">
+          <CartPanel ctaLabel="Review order" ctaHref="/checkout" />
+        </div>
       </div>
-    </AppShell>
+
+      {/* Mobile / Tablet slide-up cart drawer */}
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetContent
+          side="bottom"
+          className="rounded-t-[24px] max-h-[82dvh] overflow-y-auto p-0 bg-background"
+        >
+          <SheetHeader className="px-5 pt-4 pb-2 border-b border-border/60">
+            <SheetTitle className="text-base font-extrabold">
+              Your cart
+            </SheetTitle>
+          </SheetHeader>
+          <div className="p-4">
+            <CartPanel ctaLabel="Review order" ctaHref="/checkout" />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }
