@@ -293,15 +293,25 @@ export default function GeniePage() {
             token,
             body: { text: clean, languageCode: "en-IN" },
           });
-          const audio = new Audio(`data:${contentType || "audio/wav"};base64,${audioBase64}`);
+          const raw = window.atob(audioBase64);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          const blobUrl = URL.createObjectURL(
+            new Blob([bytes], { type: contentType || "audio/wav" }),
+          );
+          const audio = new Audio(blobUrl);
           audioRef.current = audio;
-          audio.onended = () => {
+          const cleanup = () => {
+            URL.revokeObjectURL(blobUrl);
             if (audioRef.current === audio) audioRef.current = null;
           };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
           await audio.play();
           return;
         } catch (err) {
-          console.warn("Sarvam TTS playback/fetch failed, falling back to browser TTS:", err);
+          console.warn("Sarvam TTS playback/fetch failed:", err);
+          toast(`Voice reply error: ${(err as Error).message}`, "error");
         }
       }
 
