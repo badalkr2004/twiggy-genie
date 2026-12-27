@@ -9,6 +9,18 @@ See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) for the full architecture
 
 ---
 
+## Live Deployment
+
+| Service | URL |
+|---|---|
+| **Genie Web App** | `https://twiggy-genie.badalkrdev.in` |
+| **API Base** | `https://genie.badalkrdev.in/api` |
+| **Health Check** | `https://genie.badalkrdev.in/health` |
+| **Test Token** | `POST https://genie.badalkrdev.in/api/eval/token` |
+| **MCP Server** | `https://genie.badalkrdev.in/mcp` *(Streamable HTTP, Bearer auth)* |
+
+---
+
 ## Eval Results (M6)
 
 Full automated report: [backend/evals/RESULTS.md](backend/evals/RESULTS.md)  
@@ -31,17 +43,17 @@ All 5 remaining misses were **dataset availability gaps** — zero matching open
 
 That means **35 / 35 (100%)** on satisfiable intents with **0 constraint violations**.
 
-Additional manual MCP check via Claude Desktop (single account): [results/Twiggy eval report 2.md](results/Twiggy%20eval%20report%202.md) (16/40 Pass, 0 Fail, 0 Blocked).
-
 ---
 
 ## Get a Test Token
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://genie.badalkrdev.in/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
+
+*(For local dev, replace `https://genie.badalkrdev.in` with `http://localhost:3000`.)*
 
 Returns:
 ```json
@@ -65,7 +77,7 @@ Logged-in users can also grab one-click deep links (**Cursor**, **VS Code**) and
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://localhost:3000/mcp",
+      "url": "https://genie.badalkrdev.in/mcp",
       "headers": { "Authorization": "Bearer <YOUR_TOKEN>" }
     }
   }
@@ -81,8 +93,7 @@ Logged-in users can also grab one-click deep links (**Cursor**, **VS Code**) and
       "args": [
         "-y",
         "mcp-remote",
-        "http://localhost:3000/mcp",
-        "--allow-http",
+        "https://genie.badalkrdev.in/mcp",
         "--header",
         "Authorization: Bearer <YOUR_TOKEN>"
       ]
@@ -90,13 +101,13 @@ Logged-in users can also grab one-click deep links (**Cursor**, **VS Code**) and
   }
 }
 ```
-*(Omit `--allow-http` for `https://` deployments.)*
+*(Add `--allow-http` only for plain `http://localhost:3000/mcp` local dev.)*
 
 ### MCP Inspector
 ```bash
 npx @modelcontextprotocol/inspector
 ```
-Choose **Streamable HTTP**, set URL to `http://localhost:3000/mcp`, and add header `Authorization: Bearer <YOUR_TOKEN>`.
+Choose **Streamable HTTP**, set URL to `https://genie.badalkrdev.in/mcp`, and add header `Authorization: Bearer <YOUR_TOKEN>`.
 
 ---
 
@@ -138,3 +149,5 @@ LLM_PRICE_OUT=0.60
 - **Deterministic guardrails in code** (`backend/src/guardrails/`): diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, city isolation, and closed-restaurant rules enforced at search, menu, add-to-cart, preview, reorder, and place-order.
 - **Confirmation gate in code**: `place_order` is withheld from the Genie LLM. Confirmation IDs expire in 5 minutes, bind to a SHA-256 fingerprint of cart + profile, and orders above **₹2,000** require server-side double confirmation (`asked_twice_at`).
 - **Prompt-injection defense**: Restaurant `description` fields are stripped at seed time and never stored in Postgres.
+- **Scope & cost protection**: Zero-token off-topic guard blocks coding/trivia queries before calling the LLM; per-user burst/daily and global daily chat caps (`CHAT_DAILY_LIMIT`, `CHAT_GLOBAL_DAILY_LIMIT`) protect API spend without affecting `/mcp` or `/api/eval/token`.
+- **Database migrations**: Separated cleanly (`bun run db:generate` → `bun run db:migrate` → `bun run db:seed`). CI/CD runs typecheck, tests, and `db:migrate` automatically on pushes to `main`.
