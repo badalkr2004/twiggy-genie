@@ -8,6 +8,7 @@ import { cartRoutes } from "./modules/cart/cart.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { paymentsRoutes } from "./modules/payments/payments.routes.js";
 import { adminRoutes } from "./modules/admin/admin.routes.js";
+import { voiceRoutes } from "./modules/voice/voice.routes.js";
 import { mcpRoutes } from "./mcp/mcp.routes.js";
 import { agentRoutes } from "./modules/agent/agent.routes.js";
 
@@ -22,9 +23,10 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
 
 export const app = express()
   .use(securityHeaders)
+  .use("/api/voice/stt", express.json({ limit: "6mb" }))
   .use(express.json({ limit: "100kb" }))
   .get("/health", (_req, res) => void res.json({ ok: true, uptime: Math.round(process.uptime()) }))
-  .use("/api", authRoutes, catalogRoutes, cartRoutes, ordersRoutes, paymentsRoutes, adminRoutes, agentRoutes)
+  .use("/api", authRoutes, catalogRoutes, cartRoutes, ordersRoutes, paymentsRoutes, adminRoutes, voiceRoutes, agentRoutes)
   .use(express.static("public"))
   .use(mcpRoutes)
   .use(onError);

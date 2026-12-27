@@ -187,22 +187,34 @@ export default function GeniePage() {
   const [sending, setSending] = useState(false);
   const [statusText, setStatusText] = useState("Finding the best picks for you…");
   const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceProvider, setVoiceProvider] = useState<"sarvam" | "browser">("browser");
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cityCtx, setCityCtx] = useState<CityContext | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<any>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const restoredRef = useRef(false);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+  }, []);
 
   const stopGeneration = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
     }
-    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+    stopAudio();
     setSending(false);
-  }, []);
+  }, [stopAudio]);
 
   const syncUrlConversation = useCallback((id: string | null) => {
     if (typeof window === "undefined") return;
@@ -241,6 +253,9 @@ export default function GeniePage() {
     apiFetch<CityContext>("/suggestions/context", { token })
       .then(setCityCtx)
       .catch(() => {});
+    apiFetch<{ enabled: boolean; provider: "sarvam" | "browser" }>("/voice/config", { token })
+      .then((cfg) => setVoiceProvider(cfg.provider))
+      .catch(() => setVoiceProvider("browser"));
   }, [token, profile?.city]);
 
   useEffect(() => {
@@ -248,14 +263,39 @@ export default function GeniePage() {
   }, [feed, sending]);
 
   const speak = useCallback(
-    (text: string) => {
-      if (!voiceOn || typeof window === "undefined" || !window.speechSynthesis)
-        return;
-      window.speechSynthesis.cancel();
+    async (text: string) => {
+      if (!voiceOn || typeof window === "undefined") return;
+      stopAudio();
       const clean = text
         .replace(/[#*_`•]/g, "")
         .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "")
-        .trim();
+        .trim()
+        .slice(0, 480);
+      if (!clean) return;
+
+      if (voiceProvider === "sarvam" && token) {
+        try {
+          const { audioBase64, contentType } = await apiFetch<{
+            audioBase64: string;
+            contentType: string;
+          }>("/voice/tts", {
+            method: "POST",
+            token,
+            body: { text: clean, languageCode: "en-IN" },
+          });
+          const audio = new Audio(`data:${contentType || "audio/wav"};base64,${audioBase64}`);
+          audioRef.current = audio;
+          audio.onended = () => {
+            if (audioRef.current === audio) audioRef.current = null;
+          };
+          await audio.play();
+          return;
+        } catch {
+          // Graceful fallback to browser TTS if Sarvam call fails
+        }
+      }
+
+      if (!window.speechSynthesis) return;
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = "en-IN";
       utter.rate = 1.03;
@@ -266,7 +306,7 @@ export default function GeniePage() {
       if (preferred) utter.voice = preferred;
       window.speechSynthesis.speak(utter);
     },
-    [voiceOn],
+    [voiceOn, voiceProvider, token, stopAudio],
   );
 
   async function sendText(rawText: string) {
@@ -506,14 +546,80 @@ export default function GeniePage() {
     setVoiceOn((prev) => {
       const next = !prev;
       localStorage.setItem("twiggy_voice", next ? "1" : "0");
-      if (!next && typeof window !== "undefined") {
-        window.speechSynthesis?.cancel();
-      }
+      if (!next) stopAudio();
       return next;
     });
   }
 
-  function toggleSpeak() {
+  async function toggleSpeak() {
+    if (transcribing) return;
+
+    // Sarvam AI high-quality STT via MediaRecorder (works in all browsers + great Hinglish)
+    if (voiceProvider === "sarvam" && token && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      if (listening && mediaRecRef.current) {
+        mediaRecRef.current.stop();
+        return;
+      }
+      stopAudio();
+      if (!voiceOn) {
+        setVoiceOn(true);
+        localStorage.setItem("twiggy_voice", "1");
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType =
+          typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/mp4")
+              ? "audio/mp4"
+              : "audio/webm";
+        const recorder = new MediaRecorder(stream, { mimeType });
+        const chunks: BlobPart[] = [];
+        mediaRecRef.current = recorder;
+        setListening(true);
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) chunks.push(ev.data);
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          setListening(false);
+          mediaRecRef.current = null;
+          const blob = new Blob(chunks, { type: mimeType });
+          if (blob.size < 200) return;
+          setTranscribing(true);
+          try {
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binary = "";
+            for (const b of bytes) binary += String.fromCharCode(b);
+            const audioBase64 = window.btoa(binary);
+            const { transcript } = await apiFetch<{ transcript: string }>("/voice/stt", {
+              method: "POST",
+              token,
+              body: { audioBase64, mimeType, languageCode: "unknown" },
+            });
+            if (transcript) {
+              setInput(transcript);
+              sendText(transcript);
+            } else {
+              toast("Could not catch that — try speaking again", "error");
+            }
+          } catch (err) {
+            toast((err as Error).message, "error");
+          } finally {
+            setTranscribing(false);
+          }
+        };
+        recorder.start();
+        return;
+      } catch (err) {
+        setListening(false);
+        toast(`Could not access mic: ${(err as Error).message}`, "error");
+        return;
+      }
+    }
+
+    // Browser fallback (Web Speech API)
     const w = window as any;
     const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -524,7 +630,7 @@ export default function GeniePage() {
       recRef.current.stop();
       return;
     }
-    window.speechSynthesis?.cancel();
+    stopAudio();
     if (!voiceOn) {
       setVoiceOn(true);
       localStorage.setItem("twiggy_voice", "1");
@@ -1056,8 +1162,9 @@ export default function GeniePage() {
               <button
                 type="button"
                 onClick={toggleSpeak}
-                aria-label={listening ? "Stop voice input" : "Speak"}
-                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer ${
+                disabled={transcribing}
+                aria-label={listening ? "Stop voice input" : transcribing ? "Transcribing audio" : "Speak"}
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full p-2.5 sm:px-4 sm:py-2.5 text-sm font-bold transition shadow-sm cursor-pointer disabled:opacity-60 ${
                   listening
                     ? "bg-red-600 text-white mic-listening"
                     : "bg-sunny text-[#1b120b] hover:brightness-95"
@@ -1065,7 +1172,7 @@ export default function GeniePage() {
               >
                 <Mic className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">
-                  {listening ? "Stop" : "Speak"}
+                  {listening ? "Stop" : transcribing ? "..." : "Speak"}
                 </span>
               </button>
               <input
