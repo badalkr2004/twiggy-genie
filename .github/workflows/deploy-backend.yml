@@ -56,13 +56,13 @@ jobs:
             git reset --hard origin/main
 
             cd backend
-            bun install --frozen-lockfile
-            bun run db:migrate
+            npm install --no-audit --no-fund
+            npm run db:migrate
 
             if pm2 describe twiggy-api >/dev/null 2>&1; then
               pm2 restart twiggy-api --update-env
             else
-              pm2 start "bun run start" --name twiggy-api
+              pm2 start "npm run start" --name twiggy-api
             fi
             pm2 save
 
